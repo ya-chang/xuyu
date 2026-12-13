@@ -5,6 +5,7 @@
 import { invoke as tauriInvoke } from '@tauri-apps/api/core'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { useCloseDialogStore } from './stores/closeDialogStore'
 
 type Callback = (...args: unknown[]) => void
 
@@ -190,11 +191,48 @@ const electronAPI: ElectronAPI = {
     })
   },
 
+  // 2.1.1 关闭选项弹窗：点关闭不再直接退出，先弹「取消/最小化到后台/关闭应用程序」。
+  // 「关闭应用程序」调 setCloseGuard(null) + closeWindowDirectly() 绕过拦截真关闭。
   close: (): void => {
-    void getCurrentWindow().close().catch((error) => {
-      console.warn('[ipc-bridge] close 失败：', error)
-    })
+    if (closeGuard) {
+      closeGuard()
+      return
+    }
+    closeWindowDirectly()
   }
+}
+
+// ---------- 2.1.1 关闭拦截器：close() 的三选一弹窗语义 ----------
+
+type CloseGuard = (() => void) | null
+
+const defaultCloseGuard = (): void => {
+  useCloseDialogStore.getState().openDialog()
+}
+
+let closeGuard: CloseGuard = defaultCloseGuard
+
+/** 覆盖 close() 的拦截行为；传 null 表示放行（下次 close 直接真关窗）。 */
+export function setCloseGuard(guard: CloseGuard): void {
+  closeGuard = guard
+}
+
+/** 最小化到后台：隐藏主窗口（不销毁），应用继续存活，托盘图标可唤回。 */
+export function hideWindow(): void {
+  void getCurrentWindow()
+    .hide()
+    .catch((error) => {
+      console.warn('[ipc-bridge] hideWindow 失败：', error)
+    })
+}
+
+/** 真关闭窗口（忽略拦截器），触发 beforeunload 落盘后应用退出。 */
+export function closeWindowDirectly(): void {
+  void getCurrentWindow()
+    .close()
+    .catch((error) => {
+      console.warn('[ipc-bridge] closeWindowDirectly 失败：', error)
+    })
 }
 
 window.electronAPI = electronAPI

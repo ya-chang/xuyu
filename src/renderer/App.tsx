@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react'
 import { AppLayout } from './components/layout/AppLayout'
 import { UpdateDialog } from './components/update/UpdateDialog'
 import { ConfirmHost } from './components/ui/ConfirmHost'
+import { CloseDialogHost } from './components/ui/CloseDialogHost'
+import { preloadNotifySound } from './lib/notify'
 import { scheduleStartupUpdateCheck, type UpdateCheckResult } from './services/updater'
 import { useUserStore } from './stores/userStore'
 import { useChatStore } from './stores/chatStore'
@@ -98,6 +100,8 @@ function App(): React.JSX.Element {
   }
 
   useEffect(() => {
+    // 2.1.1：预热提示音单例，消除首条回复到达时的解码延迟
+    preloadNotifySound()
     let cancelled = false
 
     const bootstrap = async (): Promise<void> => {
@@ -128,6 +132,7 @@ function App(): React.JSX.Element {
         onSkip={handleSkipVersion}
       />
       <ConfirmHost />
+      <CloseDialogHost />
     </>
   )
 }

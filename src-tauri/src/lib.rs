@@ -4,6 +4,8 @@ pub mod plugin;
 pub mod store;
 pub mod tts;
 
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
 
 pub fn run() {
@@ -20,6 +22,42 @@ pub fn run() {
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::current_dir().unwrap_or_default());
             store::paths::init(&data_dir);
+
+            // 2.1.1 真托盘：「最小化到后台」隐藏窗口后，托盘左键唤回主窗口，右键菜单可退出。
+            let menu_show =
+                MenuItem::with_id(app, "show", "打开絮语", true, None::<&str>)?;
+            let menu_quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&menu_show, &menu_quit])?;
+            let mut tray_builder = TrayIconBuilder::with_id("xuyu-tray")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .tooltip("絮语 Xuyu")
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show" => show_main_window(app),
+                    // 走正常关窗路径（CloseRequested 不拦截），触发 beforeunload 落盘后退出
+                    "quit" => {
+                        if let Some(window) = app.get_webview_window("main") {
+                            let _ = window.close();
+                        } else {
+                            app.exit(0);
+                        }
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main_window(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            tray_builder.build(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -97,4 +135,13 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("絮语 Xuyu 应用启动失败");
+}
+
+/// 托盘唤回：显示并聚焦主窗口（窗口被 hide 时仍在，只是不可见）。
+fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }

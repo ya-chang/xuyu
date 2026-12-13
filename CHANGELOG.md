@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.1.1] - 2026-12-13
+
+第八轮用户实测反馈 8 项批量修复（验收包，不发版）。
+
+### Fixed
+
+- **回复文本残留 `**`/句中昵称**：新建 `components/chat/MessageText.tsx` + `lib/inlineEmoji.ts` 剔除未解析标记，useChat persona 加称呼规则。
+- **提示音延迟**：`lib/notify.ts` 预热单例 + 每条回复到达即播。
+- **多问题挤一段**：新建 `lib/messageSplit.ts`（`[新消息]` 拆条）+ useChat emitReplySegments。
+- **双击己方头像拍一拍**（MessageBubble onPat 加 self 参数）；碰一碰彩蛋删除（patEgg.ts 收窄）；碰一碰消息喂 AI（useChat buildHistory 放行 type==='pat'）。
+- **桌面图标改名「絮语」**：NSIS 包装函数 `CreateOrUpdateDesktopShortcutXuyu` 创建后把 `.lnk` 改名（产品名/注册表键保留，覆盖升级不受影响），卸载段同步清理。
+- **关闭窗口弹三选项**：点关闭不再直接退出，弹「取消 / 最小化到后台 / 关闭应用程序」（WebView2 window.confirm 恒 true，应用内弹窗）；「最小化到后台」为真托盘（tray-icon，左键唤回、右键菜单退出），窗口隐藏后应用继续存活。
+
+### Changed
+
+- `capabilities/default.json` 增加 `core:window:allow-hide`；tauri features 增加 `tray-icon`。
+
 ## [2.1.0] - 2026-12-13
 
 正式版：在 2.0.0-rc.1 基础上吸收构建二至七共六轮用户实测迭代——插件契约扩展（layout/components/params）+ 可视化调参 + 官方美化插件包「柔光主题」；应用覆盖安装免卸载；朋友圈发布修复与封面改版（加号发布/签名位/背景自定义）；UI/体验批量升级（应用内确认框、窗口按钮统一、侧栏头像图标包化、形变菜单 p14 原实现 1:1 复刻、灰白浅蓝默认主题、插件安装引信爆燃进度条）；人设 .md/.txt 导入与人格补丁导出；上下文压缩（手动+达上限自动）；消息通知提示音；长会话渲染内存优化；**打字速度三档设置（快/标准/即时，默认快）**；上下文自动测试器（tools/context-tester）。验证：276 vitest（47 文件）、cargo 串行 162、typecheck 干净。

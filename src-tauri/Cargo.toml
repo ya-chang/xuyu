@@ -1,6 +1,6 @@
 [package]
 name = "moli-min-tauri"
-version = "2.1.0"
+version = "2.1.1"
 description = "Xuyu (絮语) - local-first AI companion desktop app, Tauri 2 shell with Rust engine"
 authors = ["Xuyu"]
 license = "MIT"
@@ -20,7 +20,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # Tauri 2 中 dialog / shell 是插件而非 tauri crate 的 feature，故以插件形式引入。
-tauri = { version = "2", features = ["protocol-asset"] }
+tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-notification = "2"

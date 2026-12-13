@@ -91,6 +91,23 @@ describe('消息头像单击开详情 / 双击碰一碰', () => {
     fireEvent.click(container.querySelector('.message-avatar') as HTMLElement)
     expect(onAvatarClick).not.toHaveBeenCalled()
   })
+
+  it('双击自己的头像走碰一碰 self 分支（2.1.1）', () => {
+    const onPat = vi.fn()
+    const { container } = render(
+      <MessageBubble
+        id="a4"
+        role="user"
+        content="我说的话"
+        time="12:00"
+        status="sent"
+        onPat={onPat}
+      />
+    )
+    fireEvent.doubleClick(container.querySelector('.message-avatar') as HTMLElement)
+    expect(onPat).toHaveBeenCalledTimes(1)
+    expect(onPat).toHaveBeenCalledWith(expect.any(String), '', true)
+  })
 })
 
 describe('标题栏头像', () => {

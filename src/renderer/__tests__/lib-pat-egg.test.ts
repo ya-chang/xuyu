@@ -1,13 +1,14 @@
-// 碰一碰彩蛋纯函数测试：阈值边界、文案、后缀兜底、非法随机数回退。
+// 碰一碰回复纯函数测试：阈值边界、文案、后缀兜底、非法随机数回退。
+// 2.1.1：彩蛋已按用户要求下线，只剩「碰回来 / 无反应」两档。
 
 import { describe, expect, it } from 'vitest'
 import { pickPatReply } from '../lib/patEgg'
 
-describe('pickPatReply 碰一碰彩蛋', () => {
-  it('roll < 0.1 掉彩蛋文案（assistant 回复）', () => {
+describe('pickPatReply 碰一碰回复', () => {
+  it('roll < 0.1（原彩蛋区间）也碰回来，不再掉彩蛋', () => {
     const reply = pickPatReply(0.01, '小薇', '小脑袋')
-    expect(reply.kind).toBe('egg')
-    expect(reply.text).toContain('彩蛋')
+    expect(reply.kind).toBe('pat')
+    expect(reply.text).toBe('小薇碰了碰你的小脑袋')
   })
 
   it('0.1 <= roll < 0.55 对方碰回来', () => {
@@ -16,7 +17,7 @@ describe('pickPatReply 碰一碰彩蛋', () => {
     expect(reply.text).toBe('小薇碰了碰你的肩膀')
   })
 
-  it('roll >= 0.55 没有反应，保持彩蛋惊喜感', () => {
+  it('roll >= 0.55 没有反应', () => {
     expect(pickPatReply(0.55, '小薇', '小脑袋').kind).toBe('none')
     expect(pickPatReply(0.99, '小薇', '小脑袋').kind).toBe('none')
   })
@@ -26,9 +27,14 @@ describe('pickPatReply 碰一碰彩蛋', () => {
     expect(pickPatReply(0.3, '小薇', '').text).toBe('小薇碰了碰你的小脑袋')
   })
 
-  it('非法随机数回退到彩蛋区间，不抛异常', () => {
-    expect(pickPatReply(NaN, '小薇', '小脑袋').kind).toBe('egg')
+  it('非法随机数回退到碰回来区间，不抛异常', () => {
+    expect(pickPatReply(NaN, '小薇', '小脑袋').kind).toBe('pat')
     expect(pickPatReply(1.5, '小薇', '小脑袋').kind).toBe('none')
-    expect(pickPatReply(-1, '小薇', '小脑袋').kind).toBe('egg')
+    expect(pickPatReply(-1, '小薇', '小脑袋').kind).toBe('pat')
+  })
+
+  it('回复文案不含彩蛋字样', () => {
+    const reply = pickPatReply(0.01, '小薇', '小脑袋')
+    expect(reply.text).not.toContain('彩蛋')
   })
 })

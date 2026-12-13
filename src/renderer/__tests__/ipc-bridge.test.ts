@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   listen: vi.fn(),
   minimize: vi.fn(),
   toggleMaximize: vi.fn(),
-  close: vi.fn()
+  close: vi.fn(),
+  hide: vi.fn()
 }))
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }))
@@ -16,11 +17,13 @@ vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     minimize: mocks.minimize,
     toggleMaximize: mocks.toggleMaximize,
-    close: mocks.close
+    close: mocks.close,
+    hide: mocks.hide
   })
 }))
 
-import { electronAPI } from '../ipc-bridge'
+import { electronAPI, closeWindowDirectly, hideWindow, setCloseGuard } from '../ipc-bridge'
+import { useCloseDialogStore } from '../stores/closeDialogStore'
 import { IPC_CHANNELS } from '@shared/ipc-channels'
 
 type ChannelCase = {
@@ -56,6 +59,7 @@ beforeEach(() => {
   mocks.minimize.mockImplementation(async () => undefined)
   mocks.toggleMaximize.mockImplementation(async () => undefined)
   mocks.close.mockImplementation(async () => undefined)
+  mocks.hide.mockImplementation(async () => undefined)
 })
 
 describe('ipc-bridge 通道映射', () => {
@@ -192,6 +196,8 @@ describe('ipc-bridge 事件与窗口控制', () => {
   })
 
   it('三个窗口按钮确实调用 Tauri 窗口 API', async () => {
+    // 2.1.1 语义变更：close() 不再直调窗口 close，而是弹三选一选项
+    setCloseGuard(null)
     electronAPI.minimize()
     electronAPI.maximize()
     electronAPI.close()
@@ -199,6 +205,36 @@ describe('ipc-bridge 事件与窗口控制', () => {
     expect(mocks.minimize).toHaveBeenCalledTimes(1)
     expect(mocks.toggleMaximize).toHaveBeenCalledTimes(1)
     expect(mocks.close).toHaveBeenCalledTimes(1)
+    setCloseGuard(() => useCloseDialogStore.getState().openDialog())
+  })
+
+  it('2.1.1 close() 默认弹出关闭选项，不直接关窗', () => {
+    useCloseDialogStore.setState({ open: false })
+    electronAPI.close()
+    expect(mocks.close).not.toHaveBeenCalled()
+    expect(useCloseDialogStore.getState().open).toBe(true)
+  })
+
+  it('2.1.1 setCloseGuard(null) 后 close() 放行真关窗', async () => {
+    setCloseGuard(null)
+    electronAPI.close()
+    await Promise.resolve()
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+    setCloseGuard(() => useCloseDialogStore.getState().openDialog())
+  })
+
+  it('2.1.1 closeWindowDirectly 忽略拦截器直接关窗', async () => {
+    useCloseDialogStore.setState({ open: false })
+    closeWindowDirectly()
+    await Promise.resolve()
+    expect(mocks.close).toHaveBeenCalledTimes(1)
+    expect(useCloseDialogStore.getState().open).toBe(false)
+  })
+
+  it('2.1.1 hideWindow 隐藏窗口（最小化到后台）', async () => {
+    hideWindow()
+    await Promise.resolve()
+    expect(mocks.hide).toHaveBeenCalledTimes(1)
   })
 
   it('桥接层安装到 window.electronAPI', () => {

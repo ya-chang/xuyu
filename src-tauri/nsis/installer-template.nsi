@@ -262,7 +262,7 @@ Page custom PageReinstall PageLeaveReinstall
 ; Use show readme button in the finish page as a button create a desktop shortcut
 !define MUI_FINISHPAGE_SHOWREADME
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "$(createDesktop)"
-!define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateOrUpdateDesktopShortcut
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION CreateOrUpdateDesktopShortcutXuyu
 ; Show run app after installation.
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunMainBinary
@@ -275,6 +275,16 @@ Page custom PageReinstall PageLeaveReinstall
 
 Function RunMainBinary
   nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
+FunctionEnd
+
+; Create the desktop shortcut with the standard product name (kept for
+; reinstall-overlay registry matching), then rename the .lnk to "絮语"
+Function CreateOrUpdateDesktopShortcutXuyu
+  Call CreateOrUpdateDesktopShortcut
+  ${If} ${FileExists} "$DESKTOP\${PRODUCTNAME}.lnk"
+    Delete "$DESKTOP\絮语.lnk"
+    Rename "$DESKTOP\${PRODUCTNAME}.lnk" "$DESKTOP\絮语.lnk"
+  ${EndIf}
 FunctionEnd
 
 ; Uninstaller Pages
@@ -483,7 +493,7 @@ Section Install
   ; because finish page will be skipped
   ${If} $PassiveMode = 1
   ${OrIf} ${Silent}
-    Call CreateOrUpdateDesktopShortcut
+    Call CreateOrUpdateDesktopShortcutXuyu
   ${EndIf}
 
   !ifmacrodef NSIS_HOOK_POSTINSTALL
@@ -594,6 +604,12 @@ Section Uninstall
     ${If} $ShortcutTargetMatches = 1
       !insertmacro UnpinShortcut "$DESKTOP\${PRODUCTNAME}.lnk"
       Delete "$DESKTOP\${PRODUCTNAME}.lnk"
+    ${EndIf}
+    !insertmacro IsShortcutTarget "$DESKTOP\絮语.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    Pop $ShortcutTargetMatches
+    ${If} $ShortcutTargetMatches = 1
+      !insertmacro UnpinShortcut "$DESKTOP\絮语.lnk"
+      Delete "$DESKTOP\絮语.lnk"
     ${EndIf}
   ${EndIf}
 

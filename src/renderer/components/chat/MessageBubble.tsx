@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { QuoteMessage } from './QuoteMessage'
 import { PatMessage } from './PatMessage'
 import { RedPacket } from './RedPacket'
-import { InlineEmojiText } from './InlineEmojiText'
 import { useUserStore } from '../../stores/userStore'
+import { MessageText } from './MessageText'
 import { useChatStore } from '../../stores/chatStore'
 import { useStickerStore } from '../../stores/stickerStore'
 import { useUIStore } from '../../stores/uiStore'
@@ -30,7 +30,8 @@ interface MessageBubbleProps {
   /** 模型思考过程（豆包等思考模型的工作痕迹） */
   reasoning?: string
   onQuote?: (messageId: string) => void
-  onPat?: (targetName: string, suffix: string) => void
+  /** 双击头像碰一碰；self=true 表示双击的是己方头像（碰一碰自己） */
+  onPat?: (targetName: string, suffix: string, self?: boolean) => void
   /** 点击对方头像打开角色详情页 */
   onAvatarClick?: () => void
   highlight?: boolean
@@ -122,19 +123,23 @@ export function MessageBubble({
   // 每条模型回复的 token 用量；服务商没回传时是估算值
   const usage = isUser ? null : usageFromMetadata(metadata)
 
-  const handleAvatarClick = (): void => {
-    if (isUser) {
-      fileInputRef.current?.click()
-    }
-  }
-
-  // 单击开角色详情、双击碰一碰：双击会先触发两次单击，
+  // 单击/双击手势：双击会先触发两次单击，
   // 用 220ms 延迟单击动作，双击到来时取消，两个手势才能共存。
+  // 2.1.1：己方头像也走同一套延迟（单击=上传头像，双击=碰一碰自己）。
   const avatarClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => () => {
     if (avatarClickTimer.current) clearTimeout(avatarClickTimer.current)
   }, [])
+
+  const handleAvatarClick = (): void => {
+    if (!isUser) return
+    if (avatarClickTimer.current) clearTimeout(avatarClickTimer.current)
+    avatarClickTimer.current = setTimeout(() => {
+      avatarClickTimer.current = null
+      fileInputRef.current?.click()
+    }, 220)
+  }
 
   const handleAssistantAvatarClick = (): void => {
     if (!onAvatarClick) return
@@ -145,12 +150,12 @@ export function MessageBubble({
     }, 220)
   }
 
-  const handleAssistantAvatarDoubleClick = (): void => {
+  const handleAvatarDoubleClick = (): void => {
     if (avatarClickTimer.current) {
       clearTimeout(avatarClickTimer.current)
       avatarClickTimer.current = null
     }
-    onPat?.(displayAvatar, '')
+    onPat?.(displayAvatar, '', isUser)
   }
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
@@ -201,8 +206,8 @@ export function MessageBubble({
       <div
         className="message-avatar"
         onClick={isUser ? handleAvatarClick : handleAssistantAvatarClick}
-        onDoubleClick={!isUser && onPat ? handleAssistantAvatarDoubleClick : undefined}
-        title={isUser ? '点击上传头像' : onAvatarClick ? '查看角色详情（双击碰一碰）' : '双击碰一碰'}
+        onDoubleClick={onPat ? handleAvatarDoubleClick : undefined}
+        title={isUser ? '点击上传头像（双击碰一碰自己）' : onAvatarClick ? '查看角色详情（双击碰一碰）' : '双击碰一碰'}
       >
         {displayAvatar.startsWith('data:image') ? (
           <img src={displayAvatar} alt="avatar" loading="lazy" decoding="async" />
@@ -261,7 +266,7 @@ export function MessageBubble({
                 {content || '消息发送失败'}
               </span>
             ) : (
-              <span className="message-text"><InlineEmojiText text={content} /></span>
+              <span className="message-text"><MessageText text={content} /></span>
             )}
           </div>
         )}

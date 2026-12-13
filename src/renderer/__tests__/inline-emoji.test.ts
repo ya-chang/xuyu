@@ -62,8 +62,10 @@ describe('AI 表情标记（中文名可识别）', () => {
     expect(resolveEmojiMarkers('晚安[表情:睡着了]')).toBe('晚安😴')
   })
 
-  it('未知名字保留原文不吞内容', () => {
-    expect(resolveEmojiMarkers('你好[表情|不存在]')).toBe('你好[表情|不存在]')
+  it('未知名字的标记剔除，不吞周围内容（2.1.1：不再原样透传 [表情|xxx]）', () => {
+    expect(resolveEmojiMarkers('你好[表情|不存在]')).toBe('你好')
+    expect(resolveEmojiMarkers('[表情|嗔怪]')).toBe('')
+    expect(resolveEmojiMarkers('前[表情|不存在]后')).toBe('前后')
     expect(resolveEmojiMarkers('普通文本')).toBe('普通文本')
   })
 })

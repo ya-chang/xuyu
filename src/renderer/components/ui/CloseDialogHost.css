@@ -1,0 +1,66 @@
+/* 2.1.1 关闭选项弹窗（与 confirm-host 同风格） */
+
+.close-host__overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 24, 33, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.close-host__dialog {
+  min-width: 320px;
+  max-width: 440px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 20px 20px 16px;
+  box-shadow: var(--shadow-medium);
+}
+
+.close-host__title {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.close-host__message {
+  color: var(--text-secondary, var(--text-primary));
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.close-host__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.close-host__btn {
+  border: none;
+  border-radius: 8px;
+  padding: 7px 18px;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.close-host__btn--cancel {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.close-host__btn--minimize {
+  background: var(--primary-color);
+  color: var(--text-white);
+}
+
+.close-host__btn--quit {
+  background: var(--unread-badge);
+  color: var(--text-white);
+}

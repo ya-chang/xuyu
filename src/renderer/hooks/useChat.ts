@@ -15,12 +15,38 @@ import { maybeAutoRead } from '../lib/tts'
 import { playNotifySound } from '../lib/notify'
 import { loadCompressed, summaryAsHistoryEntry } from '../lib/contextCompress'
 import { resolveEmojiMarkers } from '../lib/inlineEmoji'
+import { splitReplySegments, SPLIT_MARKER } from '../lib/messageSplit'
 import { useLedgerStore } from '../stores/ledgerStore'
 import type { Message } from '../stores/chatStore'
 import type { RedPacketMeta } from '@shared/types'
 
 // 模块级去重：记录已处理的 chunkId，防止 StrictMode 重复处理
 const processedChunkIds = new Set<string>()
+
+// 2.1.1：提示音只在每条回复的第一条内容到达时响一次（此前等完整回复才响，
+// 打字节奏慢时提示音滞后一大截）
+const soundPlayedIds = new Set<string>()
+
+// 把一段回复按 [新消息] 拆成多条独立消息（用户要求「每个问题各发一条」时用）。
+// 第一条写回原消息，其余追加为新的 assistant 消息。
+const emitReplySegments = (ownerId: string, id: string, content: string): string => {
+  const store = useChatStore.getState()
+  const segments = splitReplySegments(content)
+  const first = segments[0] ?? ''
+  store.updateMessage(id, { content: first, status: 'sent' }, ownerId)
+  let lastText = first
+  for (const segment of segments.slice(1)) {
+    const segId = store.addMessage({
+      role: 'assistant',
+      content: segment,
+      type: 'text',
+      characterId: ownerId
+    })
+    store.updateMessage(segId, { status: 'sent' }, ownerId)
+    lastText = segment
+  }
+  return lastText
+}
 
 // 1.5.1：AI 主动发红包/转账 —— 从回复文本提取 [[红包|金额|祝福语]] / [[转账|金额|留言]]
 // 标记转成卡片消息（留在消息流里可回看），并把用户之前发出、还待收的转账标记为已收款。
@@ -140,7 +166,8 @@ export function invalidateCharacterConfigCache(): void {
 /**
  * 拼装发给模型的历史。
  * - 丢掉报错气泡：错误文案不是 AI 说过的话，带上去会污染上下文；
- * - 丢掉碰一碰 / 表情 / 红包：这些是本地事件，正文只是占位符；
+ * - 碰一碰转成文字事件带进去（2.1.1：此前被当本地事件丢掉，AI 看不见拍一拍）；
+ * - 表情 / 红包仍丢掉：正文只是占位符；
  * - 系统事件统一按 user 处理（引擎侧也会再兜一次）；
  * - 有上下文压缩摘要时，摘要条目排在最前（2026-12-12）。
  */
@@ -151,12 +178,22 @@ function buildHistory(
   const recent = list
     .slice(-20)
     .filter((message) => message.status !== 'error')
-    .filter((message) => !message.type || message.type === 'text')
+    .filter((message) => !message.type || message.type === 'text' || message.type === 'pat')
     .filter((message) => (message.content || '').trim().length > 0)
-    .map((message) => ({
-      role: message.role === 'assistant' ? ('assistant' as const) : ('user' as const),
-      content: message.role === 'assistant' ? deduplicateText(message.content) : message.content
-    }))
+    .map((message) => {
+      if (message.type === 'pat') {
+        // 碰一碰事件 → 文字上下文（如「你碰了碰小薇的小脑袋」），让 AI 感知到
+        const from = (message.metadata as { from?: string } | undefined)?.from ?? ''
+        return {
+          role: from === '我' || from === '你' ? ('user' as const) : ('assistant' as const),
+          content: `[碰一碰] ${message.content}`
+        }
+      }
+      return {
+        role: message.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+        content: message.role === 'assistant' ? deduplicateText(message.content) : message.content
+      }
+    })
   return summaryEntry ? [summaryEntry, ...recent] : recent
 }
 
@@ -263,21 +300,30 @@ export const useChat = (): {
         || 'default'
       const current = useChatStore.getState().messagesByCharacter[ownerId]?.find((m) => m.id === id)
 
+      // 消息提示音：本条回复的第一条内容到达即响（2.1.1：此前要等整条回复结束，
+      // 打字节奏慢时听感是「提示音迟到了」）；音频已在启动时预热
+      if ((data.content || data.replace) && !soundPlayedIds.has(id)) {
+        soundPlayedIds.add(id)
+        playNotifySound()
+      }
+      // 清理旧记录，保留最近 100 条
+      if (soundPlayedIds.size > 100) {
+        const first = soundPlayedIds.values().next().value
+        if (first) soundPlayedIds.delete(first)
+      }
+
       // replace 模式：直接替换内容（人味儿处理后）
       if (data.replace) {
         const content = finalizeMoneyActions(ownerId, data.content || current?.content || '')
         const usage = resolveUsage(id, content, data)
+        const lastText = emitReplySegments(ownerId, id, content)
         useChatStore.getState().updateMessage(id, {
-          content,
-          status: 'sent',
           metadata: { ...(current?.metadata ?? {}), usage }
         }, ownerId)
         pendingPromptTokensRef.current.delete(id)
-        useChatListStore.getState().updateLastMessage(ownerId, content.length > 20 ? content.slice(0, 20) + '...' : content)
+        useChatListStore.getState().updateLastMessage(ownerId, lastText.length > 20 ? lastText.slice(0, 20) + '...' : lastText)
         // 2.0 TTS：收尾路径之一（replace 一次性给全文）
         void maybeAutoRead(id, { role: 'assistant', type: 'text', content, status: 'sent' }, ownerId)
-        // 消息提示音：完整回复到达（设置里可关）
-        playNotifySound()
         return
       }
 
@@ -287,27 +333,53 @@ export const useChat = (): {
       const rawContent = existingContent + data.content
       const newContent = data.isLast ? finalizeMoneyActions(ownerId, deduplicateText(rawContent)) : deduplicateText(rawContent)
 
-      const patch: Partial<Message> = {
-        content: newContent,
-        status: data.isLast ? 'sent' : 'sending'
+      // 分条发送（2.1.1）：流式过程中遇到 [新消息] 就把已完成的一条落成独立消息，
+      // 剩余部分开新气泡继续累积，不再挤在一个气泡里
+      const markerIdx = data.isLast ? -1 : newContent.indexOf(SPLIT_MARKER)
+      if (markerIdx >= 0) {
+        const head = newContent.slice(0, markerIdx).trim()
+        const tail = newContent.slice(markerIdx + SPLIT_MARKER.length)
+        if (!head) {
+          useChatStore.getState().updateMessage(id, { content: tail, status: 'sending' }, ownerId)
+          return
+        }
+        useChatStore.getState().updateMessage(id, {
+          content: finalizeMoneyActions(ownerId, head),
+          status: 'sent'
+        }, ownerId)
+        const nextId = useChatStore.getState().addMessage({
+          role: 'assistant',
+          content: tail,
+          type: 'text',
+          characterId: ownerId
+        })
+        const pending = pendingPromptTokensRef.current.get(id)
+        if (pending !== undefined) pendingPromptTokensRef.current.set(nextId, pending)
+        assistantIdRef.current = nextId
+        useChatStore.getState().updateMessage(nextId, { status: 'sending' }, ownerId)
+        return
       }
-      if (data.isLast) {
-        patch.metadata = {
+
+      if (!data.isLast) {
+        useChatStore.getState().updateMessage(id, {
+          content: newContent,
+          status: 'sending'
+        }, ownerId)
+        return
+      }
+
+      // 最后一个碎片：分条拆分后写回，更新归属角色的聊天列表 lastMessage
+      const lastText = emitReplySegments(ownerId, id, newContent)
+      useChatStore.getState().updateMessage(id, {
+        metadata: {
           ...(current?.metadata ?? {}),
           usage: resolveUsage(id, newContent, data)
         }
-        pendingPromptTokensRef.current.delete(id)
-      }
-      useChatStore.getState().updateMessage(id, patch, ownerId)
-
-      // 最后一个碎片时，更新归属角色的聊天列表 lastMessage
-      if (data.isLast) {
-        useChatListStore.getState().updateLastMessage(ownerId, newContent.length > 20 ? newContent.slice(0, 20) + '...' : newContent)
-        // 2.0 TTS：收尾路径之二（流式最后一个碎片）
-        void maybeAutoRead(id, { role: 'assistant', type: 'text', content: newContent, status: 'sent' }, ownerId)
-        // 消息提示音：完整回复到达（设置里可关）
-        playNotifySound()
-      }
+      }, ownerId)
+      pendingPromptTokensRef.current.delete(id)
+      useChatListStore.getState().updateLastMessage(ownerId, lastText.length > 20 ? lastText.slice(0, 20) + '...' : lastText)
+      // 2.0 TTS：收尾路径之二（流式最后一个碎片）
+      void maybeAutoRead(id, { role: 'assistant', type: 'text', content: newContent, status: 'sent' }, ownerId)
     }
 
     window.electronAPI.on('chat:chunk', handleChunk)
@@ -390,7 +462,22 @@ export const useChat = (): {
     persona +=
       '\n\n【内置表情】想在文字后面加表情时写 [表情|表情名]，系统会转成动图表情跟在文字后面。' +
       '表情名用中文（如 嘿嘿、哈哈、大笑、抱抱、发财、困、睡着了、好崇拜哦、滑稽、含泪的笑脸' +
-      '等，共 60 个）。仅在合适的情绪处偶尔用一个，不要堆砌。'
+      '等，共 60 个）。仅在合适的情绪处偶尔用一个，不要堆砌。注意：表情名必须是上面这类常见情绪词，' +
+      '系统不认识的名字（如「嗔怪」）会被直接丢弃，不要自造表情名。'
+
+    // 2.1.1：分条发送 —— 用户要求「每个问题各发一条/逐条发」时，用 [新消息] 分隔
+    persona +=
+      '\n\n【分条发送】当对方明确要求「每个问题各发一条」「逐条发」「分开发」时，' +
+      '把你的话拆成多条独立消息，相邻两条之间写 [新消息]，系统会拆成多条消息逐条发出。' +
+      '没被要求时不要用。'
+
+    // 2.1.1：称呼规则 —— 用户名（如单字「1」）被插进句中导致读起来突兀
+    const userNameForRule = useUserStore.getState().name || ''
+    if (userNameForRule) {
+      persona +=
+        '\n\n【称呼规则】称呼对方「' + userNameForRule + '」时只放在句首或句尾当称呼用，' +
+        '不要把名字插进句子中间。'
+    }
 
     // 更新聊天列表的 lastMessage 为用户消息
     updateLastMessage(charId, content.length > 20 ? content.slice(0, 20) + '...' : content)

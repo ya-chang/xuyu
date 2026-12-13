@@ -202,11 +202,24 @@ export function ChatWindow(): React.JSX.Element {
     }
   }, [messages])
 
-  const handlePat = useCallback((_targetAvatar: string, suffix: string): void => {
+  const handlePat = useCallback((_targetAvatar: string, suffix: string, self?: boolean): void => {
     const charId = useChatStore.getState().currentCharacterId || 'default'
     const { addMessage } = useChatStore.getState()
     const targetName = currentSession?.name || '对方'
     const finalSuffix = suffix || patSuffix
+
+    if (self) {
+      // 2.1.1：双击己方头像 = 碰一碰自己
+      const text = '你碰了碰自己'
+      addMessage({
+        role: 'system',
+        content: text,
+        type: 'pat',
+        metadata: { from: '你', to: '自己', suffix: '' }
+      })
+      useChatListStore.getState().updateLastMessage(charId, text)
+      return
+    }
 
     addMessage({
       role: 'system',
@@ -218,7 +231,7 @@ export function ChatWindow(): React.JSX.Element {
     const { updateLastMessage } = useChatListStore.getState()
     updateLastMessage(charId, `你碰了碰${targetName}的${finalSuffix}`)
 
-    // 彩蛋：对方有机会「碰回来」，小概率掉落彩蛋（纯本地，不走模型）
+    // 对方有机会「碰回来」（纯本地，不走模型）；彩蛋文案已下线（2.1.1）
     const reply = pickPatReply(Math.random(), targetName, finalSuffix)
     if (reply.kind === 'pat') {
       addMessage({
@@ -227,9 +240,6 @@ export function ChatWindow(): React.JSX.Element {
         type: 'pat',
         metadata: { from: targetName, to: '你', suffix: reply.suffix }
       })
-      updateLastMessage(charId, reply.text)
-    } else if (reply.kind === 'egg') {
-      addMessage({ role: 'assistant', content: reply.text, type: 'text' })
       updateLastMessage(charId, reply.text)
     }
   }, [currentSession?.name, patSuffix])

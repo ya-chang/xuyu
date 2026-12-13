@@ -50,10 +50,12 @@ const EMOJI_BY_NAME: Record<string, EmojiItem> = Object.fromEntries(
 )
 const MARKER_PATTERN = /\[表情[|:]\s*([^[\]|:]{1,16}?)\s*\]/g
 
-/** 把 [表情|嘿嘿] 这类标记换成对应表情字符；未知名字保留原文，不吞内容 */
+/** 把 [表情|嘿嘿] 这类标记换成对应表情字符；未知名字直接剔除标记（不吞周围内容） */
 export function resolveEmojiMarkers(text: string): string {
   return text.replace(MARKER_PATTERN, (full, name: string) => {
     const item = EMOJI_BY_NAME[name.trim()]
-    return item ? item.char : full
+    // 2.1.1：未解析的 [表情|xxx] 原样透传会显示成乱码文字（如「[表情|嗔怪]」），
+    // 表情名不在 60 个目录里时整段标记丢弃，只保留周围正文。
+    return item ? item.char : ''
   })
 }

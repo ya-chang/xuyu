@@ -59,8 +59,8 @@ function mockRoll(roll: number): void {
     .mockReturnValue(0.53)
 }
 
-describe('碰一碰彩蛋（双击头像）', () => {
-  it('固定随机数 0.01：用户碰一碰后掉出彩蛋回复', () => {
+describe('碰一碰（双击头像）', () => {
+  it('固定随机数 0.01（原彩蛋区间）：对方碰回来，不再掉彩蛋', () => {
     mockRoll(0.01)
     setupSession()
     const { container } = render(<ChatWindow />)
@@ -69,8 +69,9 @@ describe('碰一碰彩蛋（双击头像）', () => {
     const messages = useChatStore.getState().messages
     expect(messages).toHaveLength(3)
     expect(messages[1].content).toBe('你碰了碰小薇的小脑袋')
-    expect(messages[2].role).toBe('assistant')
-    expect(messages[2].content).toContain('彩蛋')
+    expect(messages[2].type).toBe('pat')
+    expect(messages[2].content).toBe('小薇碰了碰你的小脑袋')
+    expect(messages[2].content).not.toContain('彩蛋')
   })
 
   it('固定随机数 0.3：对方碰回来一条碰一碰消息', () => {

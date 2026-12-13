@@ -13,12 +13,13 @@ beforeEach(() => {
   resetNotifySound()
   playMock.mockClear()
   useUIStore.setState({ soundEnabled: true })
-  // jsdom 没有真实音频输出，替换 Audio 为可观察的桩
+  // jsdom 没有真实音频输出，替换 Audio 为可观察的桩（2.1.1：补 load()，预热路径用）
   vi.stubGlobal(
     'Audio',
     vi.fn(() => ({
       play: playMock,
       pause: vi.fn(),
+      load: vi.fn(),
       currentTime: 0,
       volume: 1
     }))
@@ -55,5 +56,12 @@ describe('消息通知提示音', () => {
     resetNotifySound()
     expect(() => playNotifySound()).not.toThrow()
     expect(playMock).not.toHaveBeenCalled()
+  })
+
+  it('启动预热只构造一次 Audio（2.1.1 预加载）', async () => {
+    const { preloadNotifySound } = await import('../lib/notify')
+    preloadNotifySound()
+    preloadNotifySound()
+    expect(vi.mocked(global.Audio)).toHaveBeenCalledTimes(1)
   })
 })
