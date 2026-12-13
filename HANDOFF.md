@@ -5,7 +5,8 @@
 
 ## 当前状态
 
-- 版本：**2.0.0-rc.1**（`package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` + `Cargo.lock` 四处一致）。
+- 版本：**2.1.0**（`package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` + `Cargo.lock` 四处一致）。
+- **2026-12-13 2.1.0 正式版发布**：2.0.0-rc.1 + 构建二至七全部实测迭代（插件契约/覆盖安装/朋友圈/UI 八项/人设导入导出/上下文压缩/提示音/内存优化/打字速度三档/上下文自动测试器）收口发版。验证：276 vitest（47 文件）/ cargo 串行 162 / tsc 干净；build-release.ps1 出包 + 发布页 -Publish + GitHub Release v2.1.0（exe+sig+latest.json）+ 两仓库推送。
 - **2026-12-12 2.0.0-rc.1 批次（TTS 语音线 + 瘦身 + 发版形态 + 推广素材）**：
   - 2.0 共识（grill 访谈锁定）：2.0.0 = 推广就绪 + TTS 语音线（默认 SAPI 开箱即用 + 可选云端外置自填 Key；点按朗读 + 自动朗读开关 + 每角色音色/语速）；NSIS + 便携 zip（数据共用 `%APPDATA%`）；流程 = 红线门禁 → 2.0.0-rc 小圈子内测 3–5 天 → 正式版；渠道国内垂直社区 + GitHub 同步；SmartScreen 文案引导不买证书。
   - 已落地：P0 内置表情 PNG 128 色量化（3,035,034→754,923 B，−75%）、P1 tokio features 收敛（bdf0971）；TTS 后端 `src-tauri/src/tts.rs` + `commands/tts.rs`（0172d3d）、前端 `lib/tts.ts` + TtsConfigFields 等（f67687c）；版本 bump 2.0.0-rc.1 + CHANGELOG/TEST_REPORT/INSTALL_AND_DATA/README/EVIDENCE/SIZE-AUDIT/PRESS-DRAFT 同步。
