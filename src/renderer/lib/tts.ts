@@ -1,7 +1,7 @@
-// 2.0 TTS 语音线：朗读 / 停止 / 自动朗读。
+// 2.1.2 TTS 语音线：朗读 / 停止 / 自动朗读。
 // 纯逻辑（normalizeTtsSettings / shouldAutoRead）可单测；播放走 tts:speak 通道——
-// SAPI 由后端进程朗读，云端返回音频（base64）由前端 <audio> 播放。
-// apiKey 只存在本机 settings.json，绝不进前端代码与仓库。
+// 后端按「聊天服务商自带 TTS 优先、云端自填配置后备」合成 mp3 返回，前端 <audio> 播放。
+// 2.1.2 起不再使用本机系统语音（SAPI）；apiKey 只存在本机 settings.json，绝不进仓库。
 
 export interface TtsCloudSettings {
   baseUrl: string
@@ -11,19 +11,17 @@ export interface TtsCloudSettings {
 }
 
 export interface TtsSettings {
-  /** 'sapi'（默认，系统语音）或 'cloud'（云端 TTS，服务商外置） */
-  provider: 'sapi' | 'cloud'
-  /** 全局默认音色（SAPI 音色名或云端 voice id） */
+  /** 全局默认音色（云端 voice id），空串 = 默认 alloy */
   voice: string
-  /** 语速，SAPI 刻度 -10..=10 */
+  /** 语速，-10..=10 */
   rate: number
   /** 新消息自动朗读开关 */
   autoRead: boolean
+  /** 云端 TTS 自填配置（聊天服务商自带 TTS 不可用时的后备） */
   cloud: TtsCloudSettings
 }
 
 export const DEFAULT_TTS_SETTINGS: TtsSettings = {
-  provider: 'sapi',
   voice: '',
   rate: 0,
   autoRead: false,
@@ -37,12 +35,11 @@ const clampRate = (value: unknown): number => {
 
 const asString = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-/** 把 settings.json 里的 tts 块整理成完整结构；缺块/坏字段回默认值。 */
+/** 把 settings.json 里的 tts 块整理成完整结构；缺块/坏字段回默认值（旧 provider 字段忽略）。 */
 export function normalizeTtsSettings(raw: unknown): TtsSettings {
   const block = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const cloudRaw = (block.cloud && typeof block.cloud === 'object' ? block.cloud : {}) as Record<string, unknown>
   return {
-    provider: block.provider === 'cloud' ? 'cloud' : 'sapi',
     voice: asString(block.voice),
     rate: clampRate(block.rate),
     autoRead: block.autoRead === true,
@@ -78,28 +75,27 @@ export function shouldAutoRead(autoRead: boolean, message: AutoReadCandidate): b
 let cloudAudio: HTMLAudioElement | null = null
 
 interface SpeakResult {
-  provider?: 'sapi' | 'cloud'
+  /** 'provider'（聊天服务商自带 TTS）或 'cloud'（云端自填配置） */
+  source?: 'provider' | 'cloud'
   audioBase64?: string
   mime?: string
 }
 
-/** 朗读一条消息（打断上一条）。返回实际使用的通道。 */
-export async function speak(text: string, characterId?: string): Promise<'sapi' | 'cloud'> {
+/** 朗读一条消息（打断上一条）。返回实际使用的语音源。 */
+export async function speak(text: string, characterId?: string): Promise<'provider' | 'cloud'> {
   stopSpeak()
   const result = (await window.electronAPI?.invoke('tts:speak', {
     text,
     characterId
   })) as SpeakResult | null
-  if (!result?.provider) throw new Error('语音通道不可用')
-  if (result.provider === 'cloud' && result.audioBase64) {
-    const mime = result.mime || 'audio/mpeg'
-    cloudAudio = new Audio(`data:${mime};base64,${result.audioBase64}`)
-    await cloudAudio.play()
-  }
-  return result.provider
+  if (!result?.audioBase64) throw new Error('语音通道不可用')
+  const mime = result.mime || 'audio/mpeg'
+  cloudAudio = new Audio(`data:${mime};base64,${result.audioBase64}`)
+  await cloudAudio.play()
+  return result.source || 'provider'
 }
 
-/** 停止朗读（系统语音杀进程、云端停 <audio>），幂等。 */
+/** 停止朗读（前端停 <audio>；后端无常驻进程），幂等。 */
 export function stopSpeak(): void {
   if (cloudAudio) {
     cloudAudio.pause()

@@ -15,7 +15,7 @@ import { useUIStore } from '../../stores/uiStore'
 import { confirmAction } from '../../stores/confirmStore'
 import { invalidateCharacterConfigCache } from '../../hooks/useChat'
 import { kvGet, kvSetSync, kvDeleteSync } from '../../ipc/storage'
-import { pickPatReply } from '../../lib/patEgg'
+import { maybeAiPatBack } from '../../lib/patEgg'
 import { EmptyChatIcon, WaveIcon } from '../icons/Icons'
 import './ChatWindow.css'
 
@@ -207,41 +207,41 @@ export function ChatWindow(): React.JSX.Element {
     const { addMessage } = useChatStore.getState()
     const targetName = currentSession?.name || '对方'
     const finalSuffix = suffix || patSuffix
+    const { updateLastMessage } = useChatListStore.getState()
 
     if (self) {
-      // 2.1.1：双击己方头像 = 碰一碰自己
-      const text = '你碰了碰自己'
+      // 2.1.2：双击己方头像 = 自己碰自己；「AI 随机碰回来」留桩（maybeAiPatBack），当前恒不触发
+      const text = `我自己碰了碰我自己的${finalSuffix}`
       addMessage({
         role: 'system',
         content: text,
         type: 'pat',
-        metadata: { from: '你', to: '自己', suffix: '' }
+        metadata: { from: '我自己', to: '我自己', suffix: finalSuffix }
       })
-      useChatListStore.getState().updateLastMessage(charId, text)
+      updateLastMessage(charId, text)
+
+      const aiReply = maybeAiPatBack(targetName, finalSuffix)
+      if (aiReply.kind === 'pat') {
+        addMessage({
+          role: 'system',
+          content: aiReply.text,
+          type: 'pat',
+          metadata: { from: targetName, to: '你', suffix: aiReply.suffix }
+        })
+        updateLastMessage(charId, aiReply.text)
+      }
       return
     }
 
+    // 2.1.2：双击对方头像只出「你碰了碰对方」，不再触发对方回碰（原回碰是 bug）
+    const text = `你碰了碰${targetName}的${finalSuffix}`
     addMessage({
       role: 'system',
-      content: `你碰了碰${targetName}的${finalSuffix}`,
+      content: text,
       type: 'pat',
-      metadata: { from: '我', to: targetName, suffix: finalSuffix }
+      metadata: { from: '你', to: targetName, suffix: finalSuffix }
     })
-
-    const { updateLastMessage } = useChatListStore.getState()
-    updateLastMessage(charId, `你碰了碰${targetName}的${finalSuffix}`)
-
-    // 对方有机会「碰回来」（纯本地，不走模型）；彩蛋文案已下线（2.1.1）
-    const reply = pickPatReply(Math.random(), targetName, finalSuffix)
-    if (reply.kind === 'pat') {
-      addMessage({
-        role: 'system',
-        content: reply.text,
-        type: 'pat',
-        metadata: { from: targetName, to: '你', suffix: reply.suffix }
-      })
-      updateLastMessage(charId, reply.text)
-    }
+    updateLastMessage(charId, text)
   }, [currentSession?.name, patSuffix])
 
   const handlePatSuffixChange = useCallback((suffix: string): void => {

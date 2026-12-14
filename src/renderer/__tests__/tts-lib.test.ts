@@ -15,24 +15,24 @@ describe('normalizeTtsSettings', () => {
 
   it('完整配置解析并夹紧语速', () => {
     const tts = normalizeTtsSettings({
-      provider: 'cloud',
-      voice: 'zh-CN-XiaoxiaoNeural',
+      voice: 'alloy',
       rate: 99,
       autoRead: true,
-      cloud: { baseUrl: 'https://tts.example.com/v1', apiKey: 'sk-local', model: 'tts-1', voice: 'alloy' }
+      cloud: { baseUrl: 'https://tts.example.com/v1', apiKey: 'sk-local', model: 'tts-1', voice: 'nova' }
     })
-    expect(tts.provider).toBe('cloud')
-    expect(tts.voice).toBe('zh-CN-XiaoxiaoNeural')
+    expect(tts.voice).toBe('alloy')
     expect(tts.rate).toBe(10)
     expect(tts.autoRead).toBe(true)
     expect(tts.cloud.baseUrl).toBe('https://tts.example.com/v1')
     expect(tts.cloud.model).toBe('tts-1')
-    expect(tts.cloud.voice).toBe('alloy')
+    expect(tts.cloud.voice).toBe('nova')
   })
 
-  it('只认 provider=cloud，其余一律按系统语音', () => {
-    expect(normalizeTtsSettings({ provider: 'sapi' }).provider).toBe('sapi')
-    expect(normalizeTtsSettings({ provider: 'SAPI' }).provider).toBe('sapi')
+  it('旧版 provider 字段（sapi/cloud）被忽略（2.1.2 起无本机语音）', () => {
+    expect(normalizeTtsSettings({ provider: 'sapi' })).toEqual(DEFAULT_TTS_SETTINGS)
+    expect(normalizeTtsSettings({ provider: 'cloud' })).toEqual(DEFAULT_TTS_SETTINGS)
+    expect(normalizeTtsSettings({ provider: 'SAPI' })).toEqual(DEFAULT_TTS_SETTINGS)
+    expect(normalizeTtsSettings({ provider: 'sapi' })).not.toHaveProperty('provider')
   })
 })
 

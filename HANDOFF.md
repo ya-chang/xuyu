@@ -5,8 +5,8 @@
 
 ## 当前状态
 
-- 版本：**2.1.1**（`package.json` / `package-lock.json` ×2 / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` + `src-tauri\Cargo.lock` 一致）。
-- **2026-12-13 2.1.1 收尾（验收包，不发版）**：第八轮实测 8 项批量修复——①–⑥ 文本残留/提示音延迟/消息拆条/拍一拍/彩蛋收窄/碰一碰喂 AI；⑦ 桌面图标改名「絮语」（NSIS 包装函数改 .lnk 名，产品名保留）；⑧ 关闭窗口三选项弹窗 + 真托盘（tray-icon，隐藏唤回/右键退出）。门禁：276+ vitest / cargo 串行 162+ / tsc 干净。**未提交时以此条为准**；latest.json 已还原、未发 Release。
+- 版本：**2.1.2**（`package.json` / `package-lock.json` ×2 / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` + `src-tauri\Cargo.lock` 一致）。
+- **2026-12-14 2.1.2 发版**：拍一碰方向 bug 修复（双击对方只出「你碰了碰对方」、双击自己只出「我自己碰了碰我自己的」，AI 随机碰一碰留桩 maybeAiPatBack）；TTS 去本机 SAPI（聊天服务商自带 TTS 优先、云端自填后备，音色预设 alloy/nova 等 9 款）。
 - **2026-12-13 2.1.0 正式版发布**：2.0.0-rc.1 + 构建二至七全部实测迭代（插件契约/覆盖安装/朋友圈/UI 八项/人设导入导出/上下文压缩/提示音/内存优化/打字速度三档/上下文自动测试器）收口发版。验证：276 vitest（47 文件）/ cargo 串行 162 / tsc 干净；build-release.ps1 出包 + 发布页 -Publish + GitHub Release v2.1.0（exe+sig+latest.json）+ 两仓库推送。
 - **2026-12-12 2.0.0-rc.1 批次（TTS 语音线 + 瘦身 + 发版形态 + 推广素材）**：
   - 2.0 共识（grill 访谈锁定）：2.0.0 = 推广就绪 + TTS 语音线（默认 SAPI 开箱即用 + 可选云端外置自填 Key；点按朗读 + 自动朗读开关 + 每角色音色/语速）；NSIS + 便携 zip（数据共用 `%APPDATA%`）；流程 = 红线门禁 → 2.0.0-rc 小圈子内测 3–5 天 → 正式版；渠道国内垂直社区 + GitHub 同步；SmartScreen 文案引导不买证书。

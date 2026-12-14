@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.1.2] - 2026-12-14
+
+第九轮用户实测反馈修复：拍一碰方向 bug + TTS 语音线去本机。
+
+### Fixed
+
+- **拍一碰方向 bug**：双击对方头像只出「你碰了碰对方的XX」，不再触发对方回碰；双击自己头像只出「我自己碰了碰我自己的XX」。后续「AI 随机有概率碰一碰」已留桩（`patEgg.maybeAiPatBack`，调用点就绪）。
+
+### Changed
+
+- **TTS 不再使用本机系统语音（SAPI）**：朗读改为「聊天服务商自带 TTS 优先（角色同款 baseUrl/Key 调 OpenAI 兼容 /audio/speech），云端自填配置后备」；音色列表改为云端/服务商通用预设（alloy/nova 等 9 款），模型/音色自动兜底 tts-1/alloy。设置面板移除「声音来源」选择，云端配置改为常显后备。
+
 ## [2.1.1] - 2026-12-13
 
 第八轮用户实测反馈 8 项批量修复（验收包，不发版）。

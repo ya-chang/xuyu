@@ -1,6 +1,8 @@
-// 碰一碰彩蛋集成测试：双击头像 → 用户碰一碰 + 对方按随机数碰回来/掉彩蛋/无反应。
-// 注意：chatStore 消息 id 也用 Math.random 生成，随机数按「id → roll → id」链式注入，
-// 保证消息 id 唯一、彩蛋掷点可控；每个用例前彻底重置 store，杜绝跨用例累积。
+// 碰一碰集成测试（2.1.2 语义）：双击对方头像只出「你碰了碰对方」；双击自己头像只出
+// 「我自己碰了碰我自己的」；对方回碰不再是双击对方的副作用（原行为是 bug）。
+// 「AI 随机碰回来」为留桩（maybeAiPatBack），当前恒不触发。
+// 注意：chatStore 消息 id 用 Math.random 生成，随机数链式注入保证 id 不撞；
+// 每个用例前彻底重置 store，杜绝跨用例累积。
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render } from '@testing-library/react'
@@ -27,7 +29,7 @@ beforeEach(() => {
   }
 })
 
-function setupSession(): Message {
+function setupSession(withUserMessage = false): Message {
   const message: Message = {
     id: 'm-1',
     characterId: 'c1',
@@ -37,57 +39,54 @@ function setupSession(): Message {
     timestamp: 1_700_000_000_000,
     status: 'sent'
   }
+  const messages = [message]
+  if (withUserMessage) {
+    messages.push({
+      id: 'm-2',
+      characterId: 'c1',
+      role: 'user',
+      content: '在吗',
+      type: 'text',
+      timestamp: 1_700_000_001_000,
+      status: 'sent'
+    })
+  }
   useChatSessionStore.setState({
     currentSession: { id: 'c1', name: '小薇', avatar: '🌸', online: true }
   })
   // 完全重置：messagesByCharacter 不重置的话，上个用例的消息会累积进本用例
   useChatStore.setState({
-    messages: [message],
-    messagesByCharacter: { c1: [message] },
+    messages,
+    messagesByCharacter: { c1: messages },
     currentCharacterId: 'c1',
     isLoading: false
   })
   return message
 }
 
-/** 注入随机数：两次 id 生成用 0.51/0.52 保证 id 不撞，中间一次是彩蛋掷点 */
-function mockRoll(roll: number): void {
+/** 注入随机数：id 生成不撞即可（2.1.2 起碰一碰本身不再掷随机数） */
+function mockRandom(): void {
   vi.spyOn(Math, 'random')
     .mockReturnValueOnce(0.51)
-    .mockReturnValueOnce(roll)
     .mockReturnValueOnce(0.52)
     .mockReturnValue(0.53)
 }
 
 describe('碰一碰（双击头像）', () => {
-  it('固定随机数 0.01（原彩蛋区间）：对方碰回来，不再掉彩蛋', () => {
-    mockRoll(0.01)
+  it('双击对方头像只出「你碰了碰对方」，不再触发对方回碰', () => {
+    mockRandom()
     setupSession()
     const { container } = render(<ChatWindow />)
     fireEvent.doubleClick(container.querySelector('.message-avatar') as HTMLElement)
 
     const messages = useChatStore.getState().messages
-    expect(messages).toHaveLength(3)
+    expect(messages).toHaveLength(2)
+    expect(messages[1].type).toBe('pat')
     expect(messages[1].content).toBe('你碰了碰小薇的小脑袋')
-    expect(messages[2].type).toBe('pat')
-    expect(messages[2].content).toBe('小薇碰了碰你的小脑袋')
-    expect(messages[2].content).not.toContain('彩蛋')
   })
 
-  it('固定随机数 0.3：对方碰回来一条碰一碰消息', () => {
-    mockRoll(0.3)
-    setupSession()
-    const { container } = render(<ChatWindow />)
-    fireEvent.doubleClick(container.querySelector('.message-avatar') as HTMLElement)
-
-    const messages = useChatStore.getState().messages
-    expect(messages).toHaveLength(3)
-    expect(messages[2].type).toBe('pat')
-    expect(messages[2].content).toBe('小薇碰了碰你的小脑袋')
-  })
-
-  it('固定随机数 0.9：只记录用户碰一碰，无回复', () => {
-    mockRoll(0.9)
+  it('双击对方头像在低随机数下也不回碰（原 0.01 彩蛋/回碰区间已关闭）', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.01)
     setupSession()
     const { container } = render(<ChatWindow />)
     fireEvent.doubleClick(container.querySelector('.message-avatar') as HTMLElement)
@@ -95,5 +94,20 @@ describe('碰一碰（双击头像）', () => {
     const messages = useChatStore.getState().messages
     expect(messages).toHaveLength(2)
     expect(messages[1].content).toBe('你碰了碰小薇的小脑袋')
+    expect(messages.some((m) => m.content.includes('小薇碰了碰你'))).toBe(false)
+  })
+
+  it('双击自己头像只出「我自己碰了碰我自己的」，桩不触发', () => {
+    mockRandom()
+    setupSession(true)
+    const { container } = render(<ChatWindow />)
+    const avatars = container.querySelectorAll('.message-avatar')
+    fireEvent.doubleClick(avatars[avatars.length - 1] as HTMLElement)
+
+    const messages = useChatStore.getState().messages
+    expect(messages).toHaveLength(3)
+    expect(messages[2].type).toBe('pat')
+    expect(messages[2].content).toBe('我自己碰了碰我自己的小脑袋')
+    expect(messages.some((m) => m.content.includes('小薇碰了碰你'))).toBe(false)
   })
 })

@@ -1,12 +1,12 @@
 // 每角色语音配置：音色 / 语速（存角色 config，覆盖全局默认）。
 // 与 ModelConfigFields 同一套 model-config__ 样式，两个新建入口 + 详情编辑共用。
-// 音色列表来自系统 SAPI（tts:voices）；云端 TTS 的 voice id 走全局设置。
+// 2.1.2：音色列表为云端/服务商通用预设（tts:voices），无本机系统语音。
 
 import { useEffect, useState } from 'react'
 import './ModelConfigFields.css'
 
 export interface TtsFieldValue {
-  /** SAPI 音色名，空串 = 跟随全局默认 */
+  /** 音色 id（云端/服务商预设），空串 = 跟随全局默认 */
   ttsVoice: string
   /** 音色显示名（展示用） */
   ttsVoiceName: string
@@ -46,10 +46,10 @@ export function TtsConfigFields({ value, onChange }: TtsConfigFieldsProps): Reac
               }))
           : []
         setVoices(list)
-        if (list.length === 0) setVoicesError('没有读到系统语音，将使用系统默认音色')
+        if (list.length === 0) setVoicesError('没有读到音色列表，将使用默认音色')
       })
       .catch(() => {
-        if (!cancelled) setVoicesError('系统语音列表读取失败，将使用系统默认音色')
+        if (!cancelled) setVoicesError('音色列表读取失败，将使用默认音色')
       })
     return () => {
       cancelled = true

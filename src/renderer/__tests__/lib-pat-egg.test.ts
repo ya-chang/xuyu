@@ -2,7 +2,7 @@
 // 2.1.1：彩蛋已按用户要求下线，只剩「碰回来 / 无反应」两档。
 
 import { describe, expect, it } from 'vitest'
-import { pickPatReply } from '../lib/patEgg'
+import { maybeAiPatBack, pickPatReply } from '../lib/patEgg'
 
 describe('pickPatReply 碰一碰回复', () => {
   it('roll < 0.1（原彩蛋区间）也碰回来，不再掉彩蛋', () => {
@@ -36,5 +36,18 @@ describe('pickPatReply 碰一碰回复', () => {
   it('回复文案不含彩蛋字样', () => {
     const reply = pickPatReply(0.01, '小薇', '小脑袋')
     expect(reply.text).not.toContain('彩蛋')
+  })
+})
+
+describe('maybeAiPatBack AI 随机碰一碰（2.1.2 留桩）', () => {
+  it('当前恒不触发', () => {
+    expect(maybeAiPatBack('小薇', '小脑袋').kind).toBe('none')
+    expect(maybeAiPatBack('小薇', '').kind).toBe('none')
+  })
+
+  it('桩不消耗随机数、后缀兜底小脑袋', () => {
+    const reply = maybeAiPatBack('小薇', '   ')
+    expect(reply.text).toBe('')
+    expect(reply.suffix).toBe('小脑袋')
   })
 })

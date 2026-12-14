@@ -38,6 +38,7 @@ $script:Questions = New-Object System.Collections.ArrayList
 $script:Results   = New-Object System.Collections.ArrayList
 $script:Running   = $false
 $script:StopRequested = $false
+$script:Sent = @()   # 每题只发一次的标记（true=已发过），防止重复发送同一题
 
 # ------------------------- 问题解析 -------------------------
 # 规则：一行一题；空行忽略；# 开头的行当作注释/标题忽略；
@@ -387,6 +388,12 @@ $btnStop.Size = New-Object System.Drawing.Size(90, 30)
 $btnStop.Enabled = $false
 $form.Controls.Add($btnStop)
 
+$btnNext = New-Object System.Windows.Forms.Button
+$btnNext.Text = '发送下一题'
+$btnNext.Location = New-Object System.Drawing.Point(360, 126)
+$btnNext.Size = New-Object System.Drawing.Size(110, 30)
+$form.Controls.Add($btnNext)
+
 $btnReport = New-Object System.Windows.Forms.Button
 $btnReport.Text = '导出报告…'
 $btnReport.Location = New-Object System.Drawing.Point(238, 126)
@@ -395,7 +402,7 @@ $form.Controls.Add($btnReport)
 
 $lblProgress = New-Object System.Windows.Forms.Label
 $lblProgress.Text = '未开始'
-$lblProgress.Location = New-Object System.Drawing.Point(360, 133)
+$lblProgress.Location = New-Object System.Drawing.Point(478, 133)
 $lblProgress.AutoSize = $true
 $form.Controls.Add($lblProgress)
 
@@ -451,6 +458,7 @@ function Load-QuestionFile {
     $text = [System.IO.File]::ReadAllText($Path)
     $script:Questions = Parse-Questions -Text $text
     $script:Results = New-Object System.Collections.ArrayList
+    $script:Sent = @($false) * $script:Questions.Count
     $list.Items.Clear()
     $i = 0
     foreach ($q in $script:Questions) {
@@ -462,6 +470,7 @@ function Load-QuestionFile {
         [void]$list.Items.Add($item)
     }
     Add-Log ("已解析 {0} 道题（一行一题，空行与 # 开头行忽略）" -f $script:Questions.Count)
+    Add-Log '点「发送下一题」逐条发送：点一次发一条，已发过的不会重复发。'
     $lblProgress.Text = "共 $($script:Questions.Count) 题，未开始"
 }
 
@@ -489,6 +498,74 @@ $btnReport.Add_Click({
     }
 })
 
+# ------------------------- 单题发送（点一次发一题，已发过的跳过） -------------------------
+function Send-NextQuestion {
+    if ($script:Running) { return }
+    if ($script:Questions.Count -eq 0) {
+        [void][System.Windows.Forms.MessageBox]::Show('请先选择问题文件。', '提示')
+        return
+    }
+    # 找第一道没发过的题
+    $idx = -1
+    for ($k = 0; $k -lt $script:Sent.Count; $k++) {
+        if (-not $script:Sent[$k]) { $idx = $k; break }
+    }
+    if ($idx -lt 0) {
+        $lblProgress.Text = "全部 $($script:Questions.Count) 题已发完"
+        Add-Log '所有题目都已发送过，没有可重复发的题。'
+        [void][System.Windows.Forms.MessageBox]::Show('所有题目都已发送过了，不会重复发送。', '提示')
+        return
+    }
+
+    Refresh-WindowLabel
+    if ($script:Hwnd -eq [IntPtr]::Zero) {
+        [void][System.Windows.Forms.MessageBox]::Show('没找到絮语 Xuyu 窗口，请先打开应用再发送。', '提示')
+        return
+    }
+
+    $script:Sent[$idx] = $true   # 先占位，防止连点重复发同一题
+    $q = [string]$script:Questions[$idx]
+    $item = $list.Items[$idx]
+    $root = Get-UIRoot -Hwnd $script:Hwnd
+    $mode = $cmbMode.SelectedItem.ToString()
+    $maxWait = [int]$numMaxWait.Value
+    $settle = [int]$numSettle.Value
+
+    $item.SubItems[2].Text = '发送中'
+    $lblProgress.Text = "第 $($idx + 1) / $($script:Questions.Count) 题（单发）…"
+    Add-Log ("[单发 {0}/{1}] 发送：{2}" -f ($idx + 1), $script:Questions.Count, $q)
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+
+    try {
+        Send-Question -Hwnd $script:Hwnd -Root $root -Question $q
+        $item.SubItems[2].Text = '等待回答'
+        $done = Wait-AnswerComplete -Root $root -MaxWaitSec $maxWait -Mode $mode -GraceSec $settle
+        $sw.Stop()
+        $secs = [Math]::Round($sw.Elapsed.TotalSeconds, 1)
+        if ($done) {
+            $answer = Get-AnswerText -Root $root -Question $q
+            $item.SubItems[2].Text = '完成'
+            Add-Log ("[单发 {0}/{1}] 完成，耗时 {2}s" -f ($idx + 1), $script:Questions.Count, $secs)
+            [void]$script:Results.Add(@{ Question = $q; Status = '完成'; Seconds = $secs; Answer = $answer })
+        } else {
+            $item.SubItems[2].Text = '超时'
+            Add-Log ("[单发 {0}/{1}] 等待超时（或被停止）" -f ($idx + 1), $script:Questions.Count)
+            [void]$script:Results.Add(@{ Question = $q; Status = '超时'; Seconds = $secs; Answer = '（超时未确认回答完成）' })
+        }
+        $item.SubItems[3].Text = "$secs"
+    } catch {
+        $sw.Stop()
+        $item.SubItems[2].Text = '出错'
+        Add-Log ("[单发 {0}/{1}] 出错：{2}" -f ($idx + 1), $script:Questions.Count, $_.Exception.Message)
+        [void]$script:Results.Add(@{ Question = $q; Status = '出错'; Seconds = [Math]::Round($sw.Elapsed.TotalSeconds, 1); Answer = "（出错：$($_.Exception.Message)）" })
+    }
+
+    $sentCount = @($script:Sent | Where-Object { $_ }).Count
+    $lblProgress.Text = "已发 $sentCount / $($script:Questions.Count) 题"
+}
+
+$btnNext.Add_Click({ Send-NextQuestion })
+
 $btnStart.Add_Click({
     if ($script:Running) { return }
     if ($script:Questions.Count -eq 0) {
@@ -508,10 +585,13 @@ $btnStart.Add_Click({
     $script:StopRequested = $false
     $btnStart.Enabled = $false
     $btnStop.Enabled = $true
-    $script:Results = New-Object System.Collections.ArrayList
+    $btnNext.Enabled = $false
+    # 不清空 Results / 不重置 Sent：已单发过的题不重复发，结果并入同一份报告
     for ($k = 0; $k -lt $list.Items.Count; $k++) {
-        $list.Items[$k].SubItems[2].Text = '待测'
-        $list.Items[$k].SubItems[3].Text = ''
+        if (-not $script:Sent[$k]) {
+            $list.Items[$k].SubItems[2].Text = '待测'
+            $list.Items[$k].SubItems[3].Text = ''
+        }
     }
 
     $root = Get-UIRoot -Hwnd $script:Hwnd
@@ -522,6 +602,11 @@ $btnStart.Add_Click({
 
     for ($i = 0; $i -lt $total; $i++) {
         if ($script:StopRequested) { break }
+        if ($script:Sent[$i]) {
+            Add-Log ("[{0}/{1}] 已发送过，跳过（不重复发）" -f ($i + 1), $total)
+            continue
+        }
+        $script:Sent[$i] = $true
         $q = [string]$script:Questions[$i]
         $item = $list.Items[$i]
         $item.SubItems[2].Text = '发送中'
@@ -564,6 +649,7 @@ $btnStart.Add_Click({
     $script:Running = $false
     $btnStart.Enabled = $true
     $btnStop.Enabled = $false
+    $btnNext.Enabled = $true
     $ok = @($script:Results | Where-Object { $_.Status -eq '完成' }).Count
     $lblProgress.Text = "结束：完成 $ok / $($script:Results.Count)"
     Add-Log "测试结束：完成 $ok / $($script:Results.Count)。点「导出报告」保存结果。"
