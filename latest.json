@@ -1,11 +1,11 @@
 {
-  "version": "2.2.1",
-  "notes": "絮语 Xuyu 2.2.1 更新",
-  "pub_date": "2026-12-14T07:25:13.798Z",
+  "version": "2.2.3",
+  "notes": "絮语 Xuyu 2.2.3 更新",
+  "pub_date": "2026-12-14T08:38:02.766Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTOFRRNEJUZXJrTy9qZmh2aUNkUGZhY2FWREdsN05YRHZXZXErR2NSUmY3Y2NDeVFwVjlvYzlFbEdzQ3ovNjBJbzBvTjNRdy9jc0srZGxFSWo0MmtsSkIyNnY0cnY5a2cwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjMzMTExCWZpbGU657Wu6K+tIFh1eXVfMi4yLjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMi4xCitBOWhEL2lpakhnYW52NTdEamZVdDVieHByNWNQOWZ6Nk1Vb0paQlFKOVJXQnZ1NnMxZDFZMHNTV3ZsU1EzVnMzMDNJVnY0ajBaK2wwZU80TlBiY0RBPT0K",
-      "url": "https://github.com/ya-chang/xuyu/releases/download/v2.2.1/Xuyu-Setup-2.2.1.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTOFRRNEJUZXJrTzUxUnhCbExBdGQ3ZEdoTnhHS2xBNnMrSDhZVkkzKzJPcHgxNVA3OHFvd0pzZ1kyZForR05QRzZxYlhGQ0dnbDdtT0lLY2VVTWtqbERPaE03OEJ1eHc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjM3NDgwCWZpbGU657Wu6K+tIFh1eXVfMi4yLjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjIuMi4zCmFGcFBaUk01Q0JBOTk2YkpZUWlkRGMzYzhIOWZrTWJqL0xPMGFxLzNTU2h6S21nekU0NzZ5NzJvOVBmQytMYWJ2RFFqaVFmcHExUEp1Si9YZ2hsRUF3PT0K",
+      "url": "https://github.com/ya-chang/xuyu/releases/download/v2.2.3/Xuyu-Setup-2.2.3.exe"
     }
   }
 }

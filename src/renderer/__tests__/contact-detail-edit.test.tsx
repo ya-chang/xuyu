@@ -79,8 +79,9 @@ describe('角色详情编辑', () => {
       target: { value: '傲娇, 嘴硬' }
     })
 
-    const modelSelect = screen.getByDisplayValue('deepseek-chat') as HTMLSelectElement
-    fireEvent.change(modelSelect, { target: { value: 'deepseek-reasoner' } })
+    // 模型改用可搜索下拉（ModelPicker）：点开触发器 → 点选项
+    fireEvent.click(screen.getByRole('button', { name: /deepseek-chat/ }))
+    fireEvent.click(screen.getByRole('option', { name: 'deepseek-reasoner' }))
 
     fireEvent.click(screen.getByRole('button', { name: '保存' }))
 

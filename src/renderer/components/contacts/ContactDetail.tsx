@@ -13,6 +13,7 @@ import { kvSetSync } from '../../ipc/storage'
 import { fileToCompressedDataUrl } from '../../lib/image'
 import { useUIStore } from '../../stores/uiStore'
 import { TtsConfigFields } from '../characters/TtsConfigFields'
+import { ModelPicker } from '../ui/ModelPicker'
 import { MinimizeIcon, MaximizeIcon, CloseIcon, ArrowLeftIcon } from '../icons/Icons'
 import './ContactList.css'
 
@@ -659,31 +660,13 @@ export function ContactDetail(): React.JSX.Element | null {
                     {modelsBusy ? '获取中…' : '更新可用模型'}
                   </button>
                 </div>
-                {customProvider ? (
-                  <input
-                    className="contact-detail__input"
-                    type="text"
-                    list={availableModels.length > 0 ? 'contact-detail-model-options' : undefined}
-                    value={draft.model}
-                    onChange={(e) => setField({ model: e.target.value })}
-                    placeholder="中转站支持的模型 ID，如 deepseek-chat"
-                  />
-                ) : (
-                  <select
-                    className="contact-detail__input"
-                    value={draft.model}
-                    onChange={(e) => setField({ model: e.target.value })}
-                  >
-                    {(availableModels.length > 0 ? availableModels : modelChoices).map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
-                  </select>
-                )}
-                {availableModels.length > 0 && (
-                  <datalist id="contact-detail-model-options">
-                    {availableModels.map((m) => <option key={m} value={m} />)}
-                  </datalist>
-                )}
+                <ModelPicker
+                  options={availableModels.length > 0 ? availableModels : (customProvider ? [] : modelChoices)}
+                  value={draft.model}
+                  onChange={(model) => setField({ model })}
+                  allowCustom={customProvider}
+                  placeholder={customProvider ? '中转站支持的模型 ID，如 deepseek-chat' : '选择模型'}
+                />
                 {modelsMessage && <span className="contact-detail__hint">{modelsMessage}</span>}
                 {modelsError && (
                   <span className="contact-detail__hint contact-detail__hint--error" role="alert">{modelsError}</span>

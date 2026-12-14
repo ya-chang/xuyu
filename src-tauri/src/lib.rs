@@ -9,7 +9,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::Manager;
 
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
@@ -138,8 +138,15 @@ pub fn run() {
             commands::tts::tts_speak,
             commands::tts::tts_stop
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("絮语 Xuyu 应用启动失败");
+    // 退出前主动移除托盘图标：Windows 上直接退出会把图标残留在系统托盘（要等刷新才消失）。
+    // remove_tray_by_id 把托盘从资源表取出并返回它，drop 时底层发 Shell_NotifyIcon(NIM_DELETE)，干净摘除。
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            let _ = app_handle.remove_tray_by_id("xuyu-tray");
+        }
+    });
 }
 
 /// 托盘唤回：显示并聚焦主窗口（窗口被 hide 时仍在，只是不可见）。

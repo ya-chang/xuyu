@@ -8,6 +8,7 @@
 
 import { useState } from 'react'
 import { PROVIDERS, isCustomProvider } from '@shared/constants'
+import { ModelPicker } from '../ui/ModelPicker'
 import './ModelConfigFields.css'
 
 export interface ModelFieldValue {
@@ -186,34 +187,13 @@ export function ModelConfigFields({
             {modelsBusy ? '获取中…' : '更新可用模型'}
           </button>
         </div>
-        {custom ? (
-          <>
-            <input
-              className="model-config__input"
-              type="text"
-              list={value.availableModels.length > 0 ? 'model-config-custom-models' : undefined}
-              value={value.customModel}
-              onChange={(e) => onChange({ customModel: e.target.value })}
-              placeholder="中转站支持的模型 ID，如 deepseek-chat"
-              spellCheck={false}
-            />
-            {value.availableModels.length > 0 && (
-              <datalist id="model-config-custom-models">
-                {value.availableModels.map((item) => <option key={item} value={item} />)}
-              </datalist>
-            )}
-          </>
-        ) : (
-          <select
-            className="model-config__select"
-            value={value.model}
-            onChange={(e) => onChange({ model: e.target.value })}
-          >
-            {modelOptions.map((item) => (
-              <option key={item} value={item}>{item}</option>
-            ))}
-          </select>
-        )}
+        <ModelPicker
+          options={custom ? value.availableModels : modelOptions}
+          value={custom ? value.customModel : value.model}
+          onChange={(next) => onChange(custom ? { customModel: next } : { model: next })}
+          allowCustom={custom}
+          placeholder={custom ? '中转站支持的模型 ID，如 deepseek-chat' : '选择模型'}
+        />
         {modelsMessage && <span className="model-config__hint">{modelsMessage}</span>}
         {modelsError && (
           <span className="model-config__hint model-config__hint--error" role="alert">{modelsError}</span>
