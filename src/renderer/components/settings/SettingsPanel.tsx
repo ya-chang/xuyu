@@ -410,7 +410,29 @@ export function SettingsPanel({ onClose }: SettingsPanelProps): React.JSX.Elemen
 
           <div className="settings-section">
             <h4>语音朗读（TTS）</h4>
-            <p className="settings-hint">优先使用当前聊天服务商的语音能力（同款 Key 调它的 /audio/speech）；不可用时使用下方云端 TTS 配置（Key 只存本机）。已不再使用本机系统语音</p>
+            {/* 正式版：TTS 能力状态提示——明确告知是否自动朗读、语音源与模型能力，不让用户蒙在鼓里 */}
+            <div className="settings-tts-notice">
+              <div className="settings-tts-notice__row">
+                <span className="settings-tts-notice__key">播放方式</span>
+                <span className="settings-tts-notice__badge settings-tts-notice__badge--off">手动朗读</span>
+              </div>
+              <div className="settings-tts-notice__row">
+                <span>AI 回复不会自动转语音（自动 TTS 已关闭，避免持续消耗服务商额度）；点消息下方 🔊 按钮才合成播放。</span>
+              </div>
+              <div className="settings-tts-notice__row">
+                <span className="settings-tts-notice__key">语音来源</span>
+                <span>优先当前服务商自带语音（同 Key 调 /audio/speech），模型/服务商不支持时回退下方云端 TTS。</span>
+              </div>
+              <div className="settings-tts-notice__row">
+                <span className="settings-tts-notice__key">模型能力</span>
+                <span>
+                  {tts.cloud.baseUrl && tts.cloud.apiKey
+                    ? '云端 TTS 已配置：即使当前模型不支持语音合成也能朗读。'
+                    : '当前模型若不支持语音合成，且云端 TTS 未配置，将无法朗读——请在下方补全云端 TTS。'}
+                </span>
+              </div>
+            </div>
+            <p className="settings-hint">已不再使用本机系统语音；Key 只存本机。</p>
             <label className="settings-tts-field">
               <span className="settings-tts-label">默认音色</span>
               <select

@@ -162,6 +162,54 @@
   color: var(--text-secondary);
 }
 
+/* 正式版：TTS 能力状态提示——让用户一眼看清是否自动朗读 / 语音源 / 模型能力 */
+.settings-tts-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color, rgba(120, 130, 160, 0.25));
+  background: var(--bg-secondary, rgba(120, 130, 160, 0.08));
+  font-size: var(--font-size-xs);
+  color: var(--text-primary, inherit);
+  line-height: 1.55;
+}
+
+.settings-tts-notice__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.settings-tts-notice__key {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.settings-tts-notice__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.settings-tts-notice__badge--off {
+  color: var(--text-secondary);
+  background: rgba(120, 130, 160, 0.18);
+}
+
+.settings-tts-notice__badge--on {
+  color: var(--accent, #2f9e63);
+  background: rgba(47, 158, 99, 0.16);
+}
+
 .settings-tts-select,
 .settings-tts-input {
   flex: 1;

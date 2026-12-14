@@ -25,6 +25,21 @@ const processedChunkIds = new Set<string>()
 // 2.1.1：提示音只在每条回复的第一条内容到达时响一次（此前等完整回复才响，
 // 打字节奏慢时提示音滞后一大截）
 const soundPlayedIds = new Set<string>()
+const notifiedIds = new Set<string>()
+
+// 2.2.0：消息通知——右下角胶囊弹窗 + 托盘闪烁；窗口聚焦时不打扰，仅后台到达才提醒
+function fireMessageNotification(content: string): void {
+  try {
+    if (typeof document !== 'undefined' && document.hasFocus()) return
+    const name = useChatSessionStore.getState().currentSession?.name || '絮语'
+    void window.electronAPI?.invoke('show-notification', {
+      characterName: name,
+      content: (content || '').replace(/\s+/g, ' ').trim().slice(0, 48)
+    })
+  } catch {
+    // 通知失败不影响聊天
+  }
+}
 
 // 把一段回复按 [新消息] 拆成多条独立消息（用户要求「每个问题各发一条」时用）。
 // 第一条写回原消息，其余追加为新的 assistant 消息。
@@ -314,6 +329,11 @@ export const useChat = (): {
       if ((data.content || data.replace) && !soundPlayedIds.has(id)) {
         soundPlayedIds.add(id)
         playNotifySound()
+      }
+      // 2.2.0：新消息到达 → 右下角弹窗 + 托盘闪烁（窗口聚焦时静默）
+      if ((data.content || data.replace) && !notifiedIds.has(id)) {
+        notifiedIds.add(id)
+        fireMessageNotification(data.content || current?.content || '')
       }
       // 清理旧记录，保留最近 100 条
       if (soundPlayedIds.size > 100) {

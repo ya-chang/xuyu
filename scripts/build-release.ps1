@@ -32,6 +32,25 @@ $env:TAURI_SIGNING_PRIVATE_KEY = 'C:/Users/admin/.tauri/moli-min.key'
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = (Get-Content -LiteralPath 'tmp/updater-backup/updater-password.txt' -Raw).Trim()
 
 $buildLog = Join-Path $repo "tmp\tauri-build-$version.log"
+
+# 修复：CARGO_TARGET_DIR 指向 D: 时，NSIS 仍在 src-tauri\target\<triple>\release 里找
+# WebView2Loader.dll（磁盘清理删掉 src-tauri\target 后打包会报「no files found」）。
+# 打包前把 x64 WebView2Loader.dll 预置到 NSIS 期望路径；优先用本次构建产物，退回 registry 源。
+$nsisLoaderDir = Join-Path $repo 'src-tauri\target\x86_64-pc-windows-gnu\release'
+$loaderName = 'WebView2Loader.dll'
+$loaderSrc = Join-Path $TargetDir "x86_64-pc-windows-gnu\release\$loaderName"
+if (-not (Test-Path -LiteralPath $loaderSrc)) {
+    $loaderSrc = Get-ChildItem -Path (Join-Path $env:USERPROFILE '.cargo\registry\src') -Recurse -Filter $loaderName -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1 -ExpandProperty FullName
+}
+if ($loaderSrc -and (Test-Path -LiteralPath $loaderSrc)) {
+    New-Item -ItemType Directory -Force -Path $nsisLoaderDir | Out-Null
+    Copy-Item -LiteralPath $loaderSrc -Destination (Join-Path $nsisLoaderDir $loaderName) -Force
+    Write-Output "== 已预置 WebView2Loader.dll -> NSIS 期望路径 =="
+} else {
+    Write-Output "== 警告：未找到 WebView2Loader.dll 源，打包可能失败 =="
+}
+
 & npm run tauri build -- --bundles nsis 2>&1 | Tee-Object -FilePath $buildLog
 if ($LASTEXITCODE -ne 0) {
     Write-Output "构建失败，保留缓存便于排查。日志：$buildLog"
@@ -70,6 +89,19 @@ $stageDir = Join-Path $repo "tmp\portable-stage-$version"
 if (Test-Path -LiteralPath $stageDir) { Remove-Item -LiteralPath $stageDir -Recurse -Force }
 New-Item -ItemType Directory -Path $stageDir | Out-Null
 Copy-Item -LiteralPath $releaseBin -Destination (Join-Path $stageDir 'xuyu.exe') -Force
+# 便携版必须带 WebView2Loader.dll（WebView2 运行时加载器，动态加载）——缺它双击会弹「系统错误」。
+# 注意：要带的是这个加载器，不是臃肿的 WebView2 安装器；WebView2 运行时仍需系统自带。
+$portableLoader = Join-Path $TargetDir 'x86_64-pc-windows-gnu\release\WebView2Loader.dll'
+if (-not (Test-Path -LiteralPath $portableLoader)) {
+    $portableLoader = Get-ChildItem -Path (Join-Path $env:USERPROFILE '.cargo\registry\src') -Recurse -Filter 'WebView2Loader.dll' -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1 -ExpandProperty FullName
+}
+if ($portableLoader -and (Test-Path -LiteralPath $portableLoader)) {
+    Copy-Item -LiteralPath $portableLoader -Destination (Join-Path $stageDir 'WebView2Loader.dll') -Force
+    Write-Output '便携版已附带 WebView2Loader.dll'
+} else {
+    Write-Output '警告：未找到 WebView2Loader.dll，便携版可能无法启动'
+}
 @'
 絮语 Xuyu 便携版（绿色版）
 

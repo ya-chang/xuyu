@@ -24,6 +24,8 @@ import './InputArea.css'
 interface InputAreaProps {
   quoteMessage?: { id: string; content: string } | null
   onClearQuote?: () => void
+  /** 发送被并发锁拒绝时还原引用条（与还原输入原文配套） */
+  onRestoreQuote?: (quote: { id: string; content: string }) => void
   /** 没有选中角色：整个输入区不可用 */
   disabled?: boolean
   /** AI 正在回复：可以继续打字，但不能发送 */
@@ -34,7 +36,7 @@ interface InputAreaProps {
 
 const MAX_TEXTAREA_HEIGHT = 160
 
-export function InputArea({ quoteMessage, onClearQuote, disabled, busy, characterId, onOpenHistory }: InputAreaProps): React.JSX.Element {
+export function InputArea({ quoteMessage, onClearQuote, onRestoreQuote, disabled, busy, characterId, onOpenHistory }: InputAreaProps): React.JSX.Element {
   const [inputValue, setInputValue] = useState('')
   const [modelInfo, setModelInfo] = useState<{ provider: string; model: string } | null>(null)
   const [ctxMenuOpen, setCtxMenuOpen] = useState(false)
@@ -172,16 +174,19 @@ export function InputArea({ quoteMessage, onClearQuote, disabled, busy, characte
     // 先清空，让输入框立刻有反馈；被并发锁拒绝时再把原文放回去
     setInputValue('')
     // 2.1.3：带上引用消息 id（此前漏传，引用只显示不进 AI 上下文，AI「看不见」引用句）
-    const quotedId = quoteMessage?.id
+    const quoted = quoteMessage
+    const quotedId = quoted?.id
+    // 发送即清引用条：原来挂在 sendMessage 的 .then() 里，而 sendMessage 要等 AI
+    // 整轮回复完才 resolve，导致引用条整轮都赖在输入框上。改成和 inputValue 一样
+    // 乐观清除，被并发锁拒绝时连同原文一起还原。
+    if (quotedId) onClearQuote?.()
     const pending = quotedId ? sendMessage(text, quotedId) : sendMessage(text)
     if (pending && typeof pending.then === 'function') {
       void pending.then((accepted) => {
         if (accepted === false) {
           setInputValue((current) => current || text)
-          return
+          if (quoted) onRestoreQuote?.(quoted)
         }
-        // 发送成功后清掉引用条（失败保留，可直接重发）
-        if (quotedId) onClearQuote?.()
       })
     }
     inputRef.current?.focus()

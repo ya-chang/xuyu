@@ -315,6 +315,10 @@ export function ChatWindow(): React.JSX.Element {
     setQuoteMessage(null)
   }, [])
 
+  const handleRestoreQuote = useCallback((quote: QuoteTarget): void => {
+    setQuoteMessage(quote)
+  }, [])
+
   // 删除模式相关函数
   const toggleDeleteMode = useCallback((): void => {
     setDeleteMode(prev => !prev)
@@ -503,6 +507,7 @@ export function ChatWindow(): React.JSX.Element {
       <InputArea
         quoteMessage={quoteMessage}
         onClearQuote={handleClearQuote}
+        onRestoreQuote={handleRestoreQuote}
         disabled={!currentSession?.id}
         busy={isLoading}
         characterId={currentSession?.id}

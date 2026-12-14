@@ -64,6 +64,7 @@ const ARG_NAMES: Record<string, string[]> = {
   'notification:hide': [],
   'notification:show': [],
   'test-notification': ['params'],
+  'show-notification': ['params'],
   // 1.1.0 插件系统 / 主题 / 气泡 / 服务商
   'plugin:list': [],
   'plugin:theme': ['params'],

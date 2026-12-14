@@ -17,7 +17,14 @@ export default defineConfig({
   build: {
     // Tauri frontendDist 指向此处产物路径，与 tauri.conf.json 的 build.frontendDist 保持一致
     outDir: resolve(root, 'out/renderer'),
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      // 多页面入口：主应用 + 通知弹窗（无边框透明窗，独立 HTML）
+      input: {
+        main: resolve(root, 'src/renderer/index.html'),
+        notification: resolve(root, 'src/renderer/notification.html')
+      }
+    }
   },
   resolve: {
     alias: {

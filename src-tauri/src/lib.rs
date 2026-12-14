@@ -58,6 +58,9 @@ pub fn run() {
                 tray_builder = tray_builder.icon(icon.clone());
             }
             tray_builder.build(app)?;
+            // 2.2.0：预创建通知弹窗（隐藏），避免首条通知因窗口加载竞态而丢失。
+            let notify_handle = app.handle().clone();
+            let _ = commands::extra::ensure_notification_window(&notify_handle);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -91,6 +94,8 @@ pub fn run() {
             commands::extra::notification_clicked,
             commands::extra::notification_hidden,
             commands::extra::test_notification,
+            // 2.2.0：消息通知弹窗（右下角胶囊）+ 托盘闪烁
+            commands::extra::show_notification,
             // 1.1.0：插件系统 / 主题 / 气泡 / 服务商外置
             commands::plugin::plugin_list,
             commands::plugin::plugin_theme,
