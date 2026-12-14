@@ -63,6 +63,19 @@ pub fn run() {
             let _ = commands::extra::ensure_notification_window(&notify_handle);
             Ok(())
         })
+        // 主窗口真关闭（关闭应用程序 / 托盘退出）时，把预建的通知窗一并关掉并退出。
+        // 否则通知窗会把应用「吊着」不退出，托盘图标就残留在系统托盘里，得手动点托盘退出才消失。
+        // 用 Destroyed（beforeunload 已落盘完成）再退出，安全。
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let tauri::WindowEvent::Destroyed = event {
+                    if let Some(notify) = window.app_handle().get_webview_window("notification") {
+                        let _ = notify.close();
+                    }
+                    window.app_handle().exit(0);
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             // 阶段 1：ping
             commands::chat::ping,

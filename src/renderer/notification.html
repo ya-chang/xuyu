@@ -89,8 +89,10 @@
         if (settings.screenBgColor) capsule.style.background = settings.screenBgColor
       }
       capsule.classList.remove('hide')
-      // 触发过渡
-      requestAnimationFrame(() => capsule.classList.add('show'))
+      // 不用 rAF：通知窗是隐藏预建的，隐藏窗口里 rAF 不触发，胶囊会一直卡在 opacity:0（看起来就是个空框）。
+      // 强制回流一次让浏览器先记下 opacity:0，再切 .show(opacity:1)，过渡照样生效，隐藏窗口里也可靠。
+      void capsule.offsetWidth
+      capsule.classList.add('show')
       if (hideTimer) clearTimeout(hideTimer)
       const stay = ((settings && settings.screenStaySeconds) || 5) * 1000
       hideTimer = setTimeout(() => hide(true), stay)
