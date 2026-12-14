@@ -485,19 +485,10 @@ export function SettingsPanel({ onClose }: SettingsPanelProps): React.JSX.Elemen
               />
               <span className="settings-slider-value">{tts.rate}</span>
             </div>
-            <label className="settings-switch-row">
-              <span className="settings-switch-text">
-                <span className="settings-switch-label">新消息自动朗读</span>
-                <span className="settings-hint">对方的完整回复到达后自动朗读，每条只读一次；点消息上的喇叭可随时手动朗读</span>
-              </span>
-              <input
-                type="checkbox"
-                className="settings-switch"
-                checked={tts.autoRead}
-                onChange={(event) => updateTts({ autoRead: event.target.checked })}
-                aria-label="新消息自动朗读"
-              />
-            </label>
+            <div className="settings-tts-field">
+              <span className="settings-tts-label">朗读方式</span>
+              <span className="settings-hint">仅手动朗读：点消息下方的喇叭按钮才会合成语音（自动朗读会持续消耗服务商额度，已移除）</span>
+            </div>
           </div>
 
           <div className="settings-section">

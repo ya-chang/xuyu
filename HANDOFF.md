@@ -5,7 +5,8 @@
 
 ## 当前状态
 
-- 版本：**2.1.2**（`package.json` / `package-lock.json` ×2 / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` + `src-tauri\Cargo.lock` 一致）。
+- 版本：**2.1.3**（`package.json` / `package-lock.json` ×2 / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` + `src-tauri\Cargo.lock` 一致）。
+- **2026-12-14 2.1.3 发版**：第十轮实测 9 项——①引用进 AI（InputArea 漏传 quoteMessageId + 引用句随用户消息进上下文）②「写1000字故事」敷衍根因=基础规则100字硬限 + max_tokens 1024 被 reasoning 吃光（改「明确要求篇幅优先」+「不假称完成」双通道注入，maxTokens 1024→4096）③提示音改首字信号 first_token 即响 ④TTS 只手动（移除自动朗读）⑤长按消息液态菜单（引用/删除）⑥删除改多选+确认按钮+只隐藏前端显示（落盘不动、隐藏清单存 kv）⑦删除动效 p29 灰飞消散右斜上飞（lib/dustDissolve.ts）⑧长按表情显示标签 ⑨[害羞] 类表情代码渲染成动图（别名+模糊兜底）。
 - **2026-12-14 2.1.2 发版**：拍一碰方向 bug 修复（双击对方只出「你碰了碰对方」、双击自己只出「我自己碰了碰我自己的」，AI 随机碰一碰留桩 maybeAiPatBack）；TTS 去本机 SAPI（聊天服务商自带 TTS 优先、云端自填后备，音色预设 alloy/nova 等 9 款）。
 - **2026-12-13 2.1.0 正式版发布**：2.0.0-rc.1 + 构建二至七全部实测迭代（插件契约/覆盖安装/朋友圈/UI 八项/人设导入导出/上下文压缩/提示音/内存优化/打字速度三档/上下文自动测试器）收口发版。验证：276 vitest（47 文件）/ cargo 串行 162 / tsc 干净；build-release.ps1 出包 + 发布页 -Publish + GitHub Release v2.1.0（exe+sig+latest.json）+ 两仓库推送。
 - **2026-12-12 2.0.0-rc.1 批次（TTS 语音线 + 瘦身 + 发版形态 + 推广素材）**：

@@ -12,10 +12,10 @@ import { useChatBgStore } from '../../stores/chatBgStore'
 import { useChatListStore } from '../../stores/chatListStore'
 import { useContactStore } from '../../stores/contactStore'
 import { useUIStore } from '../../stores/uiStore'
-import { confirmAction } from '../../stores/confirmStore'
 import { invalidateCharacterConfigCache } from '../../hooks/useChat'
 import { kvGet, kvSetSync, kvDeleteSync } from '../../ipc/storage'
 import { maybeAiPatBack } from '../../lib/patEgg'
+import { dustDissolve } from '../../lib/dustDissolve'
 import { EmptyChatIcon, WaveIcon } from '../icons/Icons'
 import './ChatWindow.css'
 
@@ -341,28 +341,35 @@ export function ChatWindow(): React.JSX.Element {
     }
   }, [messages, selectedIds.size])
 
+  // 2.1.3：长按菜单选「删除」→ 进入多选删除模式并预选这条
+  const handleDeleteRequest = useCallback((messageId: string): void => {
+    setDeleteMode(true)
+    setSelectedIds(new Set([messageId]))
+  }, [])
+
+  // 2.1.3：确认删除 = 灰飞消散（p29 手法1）+ 只隐藏前端显示（落盘聊天记录不动）
   const handleDeleteSelected = useCallback((): void => {
     if (selectedIds.size === 0) return
-
-    // 应用内确认框：window.confirm 在本应用 webview 里返回值恒为 true，不能用
-    void confirmAction(`确定要删除选中的 ${selectedIds.size} 条消息吗？\n删除后会同步写回本地聊天记录，无法恢复。`, {
-      danger: true
-    }).then((confirmed) => {
-      if (!confirmed) return
-      useChatStore.getState().deleteMessages(Array.from(selectedIds))
-      setSelectedIds(new Set())
-    })
+    const ids = Array.from(selectedIds)
+    for (const id of ids) {
+      const row = document.getElementById(`msg-${id}`)
+      const target =
+        row?.querySelector<HTMLElement>('.message-bubble') ||
+        row?.querySelector<HTMLElement>('.message-content') ||
+        row
+      if (target) dustDissolve(target)
+    }
+    useChatStore.getState().hideMessages(ids)
+    setSelectedIds(new Set())
+    setDeleteMode(false)
   }, [selectedIds])
 
+  // 清空全部：同样只隐藏前端显示（聊天记录文件原样保留）
   const handleClearAll = useCallback((): void => {
-    void confirmAction('确定要清空当前聊天的所有消息吗？\n清空后会同步写回本地聊天记录，无法恢复。', {
-      danger: true
-    }).then((confirmed) => {
-      if (!confirmed) return
-      useChatStore.getState().clearMessages()
-      setSelectedIds(new Set())
-      setDeleteMode(false)
-    })
+    const ids = useChatStore.getState().messages.map((m) => m.id)
+    if (ids.length) useChatStore.getState().hideMessages(ids)
+    setSelectedIds(new Set())
+    setDeleteMode(false)
   }, [])
 
   const displayName = currentSession?.name || '选择一个聊天'
@@ -419,12 +426,14 @@ export function ChatWindow(): React.JSX.Element {
             className="chat-window__delete-btn chat-window__delete-btn--danger"
             onClick={handleDeleteSelected}
             disabled={selectedIds.size === 0}
+            title="确认删除：只消除界面上的显示，聊天记录文件保留"
           >
-            删除选中
+            确认删除 ({selectedIds.size})
           </button>
           <button
             className="chat-window__delete-btn chat-window__delete-btn--warning"
             onClick={handleClearAll}
+            title="隐藏全部消息（只消除前端显示）"
           >
             清空全部
           </button>
@@ -477,6 +486,7 @@ export function ChatWindow(): React.JSX.Element {
                 metadata={msg.metadata}
                 reasoning={msg.reasoning}
                 onQuote={handleQuote}
+                onDeleteRequest={handleDeleteRequest}
                 onPat={handlePat}
                 onAvatarClick={handleOpenDetail}
                 highlight={msg.id === highlightMessageId}

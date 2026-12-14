@@ -45,6 +45,23 @@
   pointer-events: none;
 }
 
+/* 2.1.3：长按/悬停显示的表情名标签 */
+.emoji-picker__label {
+  position: absolute;
+  z-index: 70;
+  transform: translate(-50%, -100%);
+  margin-top: -6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(32, 32, 32, 0.92);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
 /* 消息文本内联表情 */
 .inline-emoji {
   width: 1.45em;

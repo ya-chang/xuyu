@@ -171,12 +171,17 @@ export function InputArea({ quoteMessage, onClearQuote, disabled, busy, characte
     if (!text || disabled || busy) return
     // 先清空，让输入框立刻有反馈；被并发锁拒绝时再把原文放回去
     setInputValue('')
-    const pending = sendMessage(text)
+    // 2.1.3：带上引用消息 id（此前漏传，引用只显示不进 AI 上下文，AI「看不见」引用句）
+    const quotedId = quoteMessage?.id
+    const pending = quotedId ? sendMessage(text, quotedId) : sendMessage(text)
     if (pending && typeof pending.then === 'function') {
       void pending.then((accepted) => {
         if (accepted === false) {
           setInputValue((current) => current || text)
+          return
         }
+        // 发送成功后清掉引用条（失败保留，可直接重发）
+        if (quotedId) onClearQuote?.()
       })
     }
     inputRef.current?.focus()

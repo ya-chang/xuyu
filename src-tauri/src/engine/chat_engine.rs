@@ -35,6 +35,10 @@ pub struct StreamEvent {
     /// 思考过程增量（豆包等思考模型的 reasoning_content，前端单独展示）
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<String>,
+    /// 2.1.3：思考结束、正文第一个字符到达的信号（空内容事件，打字节奏层直接透传）。
+    /// 前端收到即播提示音，不必等第一个整段分片缓冲出来。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_token: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -128,6 +132,7 @@ fn emit_with_usage(
         replace,
         usage,
         reasoning: None,
+        first_token: None,
     });
 }
 
@@ -142,6 +147,23 @@ fn emit_reasoning(tx: &UnboundedSender<StreamEvent>, id: &str, text: &str) {
         replace: None,
         usage: None,
         reasoning: Some(text.to_string()),
+        first_token: None,
+    });
+}
+
+/// 2.1.3：正文第一个字符到达即推「首字」信号（不等打字节奏缓冲出第一个分片），
+/// 前端据此立刻播提示音——AI 思考完吐第一个字的瞬间就要有声音。
+fn emit_first_token(tx: &UnboundedSender<StreamEvent>, id: &str) {
+    let _ = tx.send(StreamEvent {
+        chunk_id: id.to_string(),
+        content: String::new(),
+        index: 0,
+        total: 1,
+        is_last: false,
+        replace: None,
+        usage: None,
+        reasoning: None,
+        first_token: Some(true),
     });
 }
 
@@ -330,7 +352,15 @@ impl ChatEngine {
             messages.push(json!({ "role": role, "content": content }));
         }
 
-        messages.push(json!({ "role": "user", "content": params.content }));
+        // 2.1.3：引用内容除了进 system prompt，还要随用户消息本体进上下文——
+        // 只藏在 system prompt 里时模型经常「看不见」引用句，答非所问
+        let user_content = match &params.quote_content {
+            Some(quote) if !quote.trim().is_empty() => {
+                format!("（我引用了这句话：「{}」）\n{}", quote.trim(), params.content)
+            }
+            _ => params.content.clone(),
+        };
+        messages.push(json!({ "role": "user", "content": user_content }));
         messages
     }
 
@@ -348,10 +378,12 @@ impl ChatEngine {
             .as_ref()
             .map(|item| item.default.temperature)
             .unwrap_or(0.7);
+        // 2.1.3：默认 1024 太小——思考模型的 reasoning 也吃 max_tokens，
+        // 长文请求（如「写1000字故事」）思考到一半就被截断，正文直接为空
         let default_max_tokens = config
             .as_ref()
             .map(|item| item.default.max_tokens)
-            .unwrap_or(1024);
+            .unwrap_or(4096);
 
         let use_provider = params.provider.clone().unwrap_or(default_provider);
         let use_model = params.model.clone().unwrap_or(default_model);
@@ -392,6 +424,7 @@ impl ChatEngine {
                     replace: None,
                     usage: None,
                     reasoning: None,
+                    first_token: None,
                 });
             }
             // 此处后续由重写版 social 系统替换
@@ -417,6 +450,7 @@ impl ChatEngine {
                         replace: None,
                         usage: None,
                         reasoning: None,
+                        first_token: None,
                     });
                 }
                 return Ok(template);
@@ -486,9 +520,18 @@ impl ChatEngine {
         let (delta_tx, mut delta_rx) = tokio::sync::mpsc::unbounded_channel::<router::ModelDelta>();
         let model_future = router::chat_stream(&request, delta_tx);
         let receive_future = async {
+            let mut first_content = true;
             while let Some(delta) = delta_rx.recv().await {
                 match delta {
-                    router::ModelDelta::Content(chunk) => emit(&tx, &id, &chunk, false, None),
+                    router::ModelDelta::Content(chunk) => {
+                        // 2.1.3：正文第一个字符到达即发「首字」信号（提示音用），
+                        // 思考过程（reasoning）不触发——AI 想完吐字那一刻才响
+                        if first_content {
+                            first_content = false;
+                            emit_first_token(&tx, &id);
+                        }
+                        emit(&tx, &id, &chunk, false, None)
+                    }
                     router::ModelDelta::Reasoning(text) => emit_reasoning(&tx, &id, &text),
                 }
             }
@@ -561,6 +604,34 @@ mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
+
+    /// 2.1.3：引用内容必须随用户消息本体进上下文（不再只藏在 system prompt）。
+    #[test]
+    fn quote_content_injected_into_user_message() {
+        let engine = ChatEngine::default();
+        let params = SendParams::from_value(
+            &json!({
+                "content": "帮我也写一个",
+                "characterId": "quote-char",
+                "quoteContent": "你写一个1000字的小故事"
+            }),
+            "msg_quote".to_string(),
+        )
+        .unwrap();
+        let messages = engine.build_messages(&params, "system");
+        let last = messages.last().unwrap();
+        assert_eq!(last["role"], "user");
+        let text = last["content"].as_str().unwrap();
+        assert!(text.contains("你写一个1000字的小故事"), "引用句必须进用户消息: {}", text);
+        assert!(text.contains("帮我也写一个"), "用户原话必须保留: {}", text);
+    }
+
+    /// 2.1.3：默认 max_tokens 从 1024 提到 4096——思考模型 reasoning 也占额度，
+    /// 1024 会把长文回复截断成空正文。
+    #[test]
+    fn default_max_tokens_allows_long_replies() {
+        assert!(crate::store::models::default_max_tokens() >= 4096);
+    }
 
     #[test]
     fn send_params_read_flat_payload() {

@@ -11,7 +11,6 @@ import { resolvePromptPacks } from '../stores/pluginStore'
 import { assemblePersona } from '../lib/promptAssembly'
 import { estimateMessagesTokens, estimateTokens, type TokenUsage } from '../lib/tokenUsage'
 import { extractMoneyActions } from '../lib/money'
-import { maybeAutoRead } from '../lib/tts'
 import { playNotifySound } from '../lib/notify'
 import { loadCompressed, summaryAsHistoryEntry } from '../lib/contextCompress'
 import { resolveEmojiMarkers } from '../lib/inlineEmoji'
@@ -248,6 +247,7 @@ export const useChat = (): {
         total: number
         isLast: boolean
         replace?: boolean
+        firstToken?: boolean
         emoji?: boolean
         emojiId?: string
         emojiFilePath?: string
@@ -300,8 +300,17 @@ export const useChat = (): {
         || 'default'
       const current = useChatStore.getState().messagesByCharacter[ownerId]?.find((m) => m.id === id)
 
-      // 消息提示音：本条回复的第一条内容到达即响（2.1.1：此前要等整条回复结束，
-      // 打字节奏慢时听感是「提示音迟到了」）；音频已在启动时预热
+      // 2.1.3：首字信号——AI 思考完、正文第一个字符到达的瞬间就播提示音，
+      // 不等打字节奏缓冲出第一个分片（此前听感是「提示音迟到」）
+      if (data.firstToken) {
+        if (!soundPlayedIds.has(id)) {
+          soundPlayedIds.add(id)
+          playNotifySound()
+        }
+        return
+      }
+      // 消息提示音兜底：模板/碰一碰这类不经首字信号的路径，第一条内容到达即响；
+      // 音频已在启动时预热
       if ((data.content || data.replace) && !soundPlayedIds.has(id)) {
         soundPlayedIds.add(id)
         playNotifySound()
@@ -322,8 +331,6 @@ export const useChat = (): {
         }, ownerId)
         pendingPromptTokensRef.current.delete(id)
         useChatListStore.getState().updateLastMessage(ownerId, lastText.length > 20 ? lastText.slice(0, 20) + '...' : lastText)
-        // 2.0 TTS：收尾路径之一（replace 一次性给全文）
-        void maybeAutoRead(id, { role: 'assistant', type: 'text', content, status: 'sent' }, ownerId)
         return
       }
 
@@ -378,8 +385,6 @@ export const useChat = (): {
       }, ownerId)
       pendingPromptTokensRef.current.delete(id)
       useChatListStore.getState().updateLastMessage(ownerId, lastText.length > 20 ? lastText.slice(0, 20) + '...' : lastText)
-      // 2.0 TTS：收尾路径之二（流式最后一个碎片）
-      void maybeAutoRead(id, { role: 'assistant', type: 'text', content: newContent, status: 'sent' }, ownerId)
     }
 
     window.electronAPI.on('chat:chunk', handleChunk)
@@ -461,6 +466,7 @@ export const useChat = (): {
     // 1.6.0：告知 AI 内置表情标记 —— [表情|中文名] 会转成跟在文字后面的动图表情
     persona +=
       '\n\n【内置表情】想在文字后面加表情时写 [表情|表情名]，系统会转成动图表情跟在文字后面。' +
+      '也可以直接写 [害羞] 这类 [表情名] 简写，系统同样会转成动图表情。' +
       '表情名用中文（如 嘿嘿、哈哈、大笑、抱抱、发财、困、睡着了、好崇拜哦、滑稽、含泪的笑脸' +
       '等，共 60 个）。仅在合适的情绪处偶尔用一个，不要堆砌。注意：表情名必须是上面这类常见情绪词，' +
       '系统不认识的名字（如「嗔怪」）会被直接丢弃，不要自造表情名。'
@@ -478,6 +484,13 @@ export const useChat = (): {
         '\n\n【称呼规则】称呼对方「' + userNameForRule + '」时只放在句首或句尾当称呼用，' +
         '不要把名字插进句子中间。'
     }
+
+    // 2.1.3：篇幅与真话 —— 实测「写1000字故事」被 100 字基础规则按住变成敷衍片段，
+    // 还出现「说写好了其实没发」的假称完成；这里显式覆盖：用户要求的篇幅优先、说到做到
+    persona +=
+      '\n\n【篇幅与真话】对方明确要求字数、篇幅或完整作品（如「写1000字」「写个完整故事」）时，' +
+      '以对方的要求为准，认真写全写够，不要以「太长了」为由打折扣、只给片段。' +
+      '对方的要求是真实需求；没做到的事不要说做到了，没写完就说没写完，绝不假称已完成。'
 
     // 更新聊天列表的 lastMessage 为用户消息
     updateLastMessage(charId, content.length > 20 ? content.slice(0, 20) + '...' : content)
@@ -498,10 +511,10 @@ export const useChat = (): {
         })()
       : undefined
 
-    // 先取 history，再 addMessage，避免 history 包含当前用户消息
+    // 先取 history，再 addMessage，避免 history 包含当前用户消息。
+    // 2.1.3：只取未隐藏的消息——被「删除」的不进 AI 上下文
     const history = buildHistory(
-      useChatStore.getState().messagesByCharacter[charId]
-        || useChatStore.getState().messages,
+      useChatStore.getState().getVisibleMessages(charId),
       summaryAsHistoryEntry(loadCompressed(charId))
     )
 

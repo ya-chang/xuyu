@@ -87,8 +87,8 @@ async fn deliver_stream<F>(
     let mut rng = Rng::new();
 
     while let Some(event) = rx.recv().await {
-        // 思考过程增量直接透传：不进正文缓冲、不套打字节奏（模型思考不是打字）
-        if event.reasoning.is_some() {
+        // 思考过程增量 / 首字信号直接透传：不进正文缓冲、不套打字节奏（模型思考不是打字）
+        if event.reasoning.is_some() || event.first_token.is_some() {
             emit(event);
             continue;
         }
@@ -104,6 +104,7 @@ async fn deliver_stream<F>(
                     replace: None,
                     usage: None,
                     reasoning: None,
+                    first_token: None,
                 };
                 emit(chunk);
             }
@@ -133,6 +134,7 @@ async fn deliver_stream<F>(
                 replace: None,
                 usage: None,
                 reasoning: None,
+                first_token: None,
             };
             index += 1;
             emit(chunk);
@@ -291,6 +293,7 @@ mod tests {
             replace,
             usage: None,
             reasoning: None,
+            first_token: None,
         }
     }
 
@@ -304,6 +307,21 @@ mod tests {
             replace: None,
             usage: None,
             reasoning: Some(text.to_string()),
+            first_token: None,
+        }
+    }
+
+    fn ev_first_token() -> StreamEvent {
+        StreamEvent {
+            chunk_id: "e2e".to_string(),
+            content: String::new(),
+            index: 0,
+            total: 1,
+            is_last: false,
+            replace: None,
+            usage: None,
+            reasoning: None,
+            first_token: Some(true),
         }
     }
 
@@ -438,6 +456,37 @@ mod tests {
         assert!(!is_exportable_text(&serde_json::json!({
             "role": "assistant", "content": "", "type": "red_packet"
         })));
+    }
+
+    /// 2.1.3：首字信号不进正文缓冲、不受打字节奏延迟，且出现在第一个正文分片之前。
+    /// 前端靠它在「AI 思考完吐第一个字」的瞬间播提示音。
+    #[tokio::test]
+    async fn first_token_passthrough_reaches_frontend_before_content() {
+        let events = vec![
+            ev_reasoning("想一想"),
+            ev_first_token(),
+            ev("你", false, None),
+            ev("好", false, None),
+            ev("", true, Some(false)),
+        ];
+
+        let out = run(events).await;
+        let first_token_pos = out
+            .iter()
+            .position(|event| event.first_token == Some(true))
+            .expect("首字信号必须透传");
+        let first_content_pos = out
+            .iter()
+            .position(|event| !event.content.is_empty())
+            .expect("正文必须透传");
+        assert!(
+            first_token_pos < first_content_pos,
+            "首字信号必须先于第一个正文分片到达"
+        );
+        assert!(out.last().unwrap().is_last, "END 必须是最后一个事件");
+        let (content, sent) = frontend_state(&out);
+        assert_eq!(content, "你好");
+        assert!(sent);
     }
 
     /// 打字速度三档映射：标准 100–300ms/段、快 30–80ms/段、即时不等待，未知值按标准兜底。

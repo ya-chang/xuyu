@@ -2,6 +2,7 @@
 // 聊天状态管理 — 按角色隔离消息 + 文件系统持久化
 
 import { create } from 'zustand'
+import { kvGet, kvSetSync } from '../ipc/storage'
 
 export interface Message {
   id: string
@@ -43,6 +44,13 @@ export function sanitizeLoadedMessages(list: Message[], characterId: string): Me
       ...message,
       characterId: message.characterId || characterId
     }))
+}
+
+// 2.1.3：删除只隐藏前端显示——落盘的聊天记录原样保留，隐藏清单单独存 kv。
+const filterHidden = (list: Message[], hidden: string[]): Message[] => {
+  if (!hidden.length) return list
+  const hiddenSet = new Set(hidden)
+  return list.filter((message) => !hiddenSet.has(message.id))
 }
 
 // 延迟保存 — 避免每条消息都写文件。
@@ -92,6 +100,8 @@ interface ChatState {
   messages: Message[]
   currentCharacterId: string | null
   isLoading: boolean
+  /** 2.1.3：被「删除」隐藏的消息 id（按角色）——只影响前端显示，不影响落盘数据 */
+  hiddenIdsByCharacter: Record<string, string[]>
 
   setCurrentCharacter: (characterId: string) => void
   loadCharacterMessages: (characterId: string) => Promise<void>
@@ -100,6 +110,10 @@ interface ChatState {
   updateMessage: (id: string, updates: Partial<Message>, targetCharacterId?: string) => void
   setLoading: (loading: boolean) => void
   deleteMessages: (ids: string[]) => void
+  /** 2.1.3：删除 = 只隐藏前端显示（落盘记录不动，重启后按隐藏清单继续不显示） */
+  hideMessages: (ids: string[]) => void
+  /** 未被隐藏的消息（AI 上下文、界面渲染都用它，隐藏消息不参与） */
+  getVisibleMessages: (characterId: string) => Message[]
   clearMessages: () => void
   clearCharacterMessages: (characterId: string) => void
 }
@@ -109,6 +123,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   messages: [],
   currentCharacterId: null,
   isLoading: false,
+  hiddenIdsByCharacter: {},
 
   // 切换角色 — 从文件加载该角色的消息
   setCurrentCharacter: (characterId: string) => {
@@ -132,9 +147,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
       if (result?.success && result.data) {
         const data = sanitizeLoadedMessages(result.data, characterId)
+        // 2.1.3：回读隐藏清单——被「删除」的消息记录还在文件里，界面上继续不显示
+        const hidden = (await kvGet<string[]>(`hiddenMsgIds-${characterId}`)) || []
         set((state) => ({
+          hiddenIdsByCharacter: { ...state.hiddenIdsByCharacter, [characterId]: hidden },
           messagesByCharacter: { ...state.messagesByCharacter, [characterId]: data },
-          messages: state.currentCharacterId === characterId ? data : state.messages
+          messages:
+            state.currentCharacterId === characterId ? filterHidden(data, hidden) : state.messages
         }))
       }
     } catch (error) {
@@ -166,7 +185,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({
       messagesByCharacter: newData,
       // 只有当前正在看的角色才同步到 messages，避免把别的角色消息显示到当前窗口
-      ...(characterId === state.currentCharacterId ? { messages: updatedMessages } : {})
+      ...(characterId === state.currentCharacterId
+        ? { messages: filterHidden(updatedMessages, state.hiddenIdsByCharacter[characterId] || []) }
+        : {})
     })
 
     // 延迟保存到文件
@@ -203,7 +224,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     set({
       messagesByCharacter: newData,
-      ...(shouldUpdateMessages ? { messages: updatedMessages } : {})
+      ...(shouldUpdateMessages
+        ? { messages: filterHidden(updatedMessages, state.hiddenIdsByCharacter[characterId] || []) }
+        : {})
     })
 
     // 延迟保存到文件
@@ -229,6 +252,33 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     // 延迟保存到文件
     debouncedSave(characterId, updatedMessages)
+  },
+
+  // 2.1.3：删除 = 只消除前端显示。不写盘（聊天记录文件原样保留），
+  // 隐藏清单存 kv，重启后继续不显示；隐藏消息不进 AI 上下文。
+  hideMessages: (ids: string[]) => {
+    const state = get()
+    const characterId = state.currentCharacterId || 'default'
+    const prevHidden = state.hiddenIdsByCharacter[characterId] || []
+    const nextHidden = Array.from(new Set([...prevHidden, ...ids]))
+    const characterMessages = state.messagesByCharacter[characterId] || []
+
+    set({
+      hiddenIdsByCharacter: { ...state.hiddenIdsByCharacter, [characterId]: nextHidden },
+      ...(characterId === state.currentCharacterId
+        ? { messages: filterHidden(characterMessages, nextHidden) }
+        : {})
+    })
+
+    kvSetSync(`hiddenMsgIds-${characterId}`, nextHidden)
+  },
+
+  getVisibleMessages: (characterId: string) => {
+    const state = get()
+    const list =
+      state.messagesByCharacter[characterId] ||
+      (characterId === state.currentCharacterId ? state.messages : [])
+    return filterHidden(list, state.hiddenIdsByCharacter[characterId] || [])
   },
 
   clearMessages: () => {

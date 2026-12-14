@@ -1,0 +1,78 @@
+/* 2.1.3：消息长按菜单（液态形变）——锚点=长按处，液滴 goo 融合成面板 */
+
+.msg-action-menu {
+  position: fixed;
+  z-index: 120;
+  width: 0;
+  height: 0;
+}
+
+.msg-action-menu__goo-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.msg-action-menu__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* 形状层：液滴，套 goo 滤镜（与 MorphMenu / p14 同构） */
+.msg-action-menu__goo {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  filter: url(#msg-action-goo);
+  pointer-events: none;
+}
+
+.msg-action-menu__drop {
+  position: absolute;
+  background: rgba(38, 34, 25, 0.96);
+}
+
+.msg-action-menu__panel {
+  position: absolute;
+  z-index: 3;
+  overflow: hidden;
+  background: rgba(38, 34, 25, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 60px -14px rgba(0, 0, 0, 0.75);
+  pointer-events: auto;
+}
+
+.msg-action-menu__content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  gap: 2px;
+}
+
+.msg-action-menu__item {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3eee2;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.msg-action-menu__item:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.msg-action-menu__item--danger {
+  color: #ff6a5e;
+  font-weight: 600;
+}
+
+.msg-action-menu__item--danger:hover {
+  background: rgba(255, 59, 48, 0.16);
+}

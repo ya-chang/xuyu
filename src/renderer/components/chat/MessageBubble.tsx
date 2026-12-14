@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { QuoteMessage } from './QuoteMessage'
 import { PatMessage } from './PatMessage'
 import { RedPacket } from './RedPacket'
+import { MessageActionMenu } from './MessageActionMenu'
 import { useUserStore } from '../../stores/userStore'
 import { MessageText } from './MessageText'
 import { useChatStore } from '../../stores/chatStore'
@@ -30,6 +31,8 @@ interface MessageBubbleProps {
   /** 模型思考过程（豆包等思考模型的工作痕迹） */
   reasoning?: string
   onQuote?: (messageId: string) => void
+  /** 2.1.3：长按菜单选「删除」→ 进入多选删除并预选这条 */
+  onDeleteRequest?: (messageId: string) => void
   /** 双击头像碰一碰；self=true 表示双击的是己方头像（碰一碰自己） */
   onPat?: (targetName: string, suffix: string, self?: boolean) => void
   /** 点击对方头像打开角色详情页 */
@@ -86,6 +89,7 @@ export function MessageBubble({
   metadata,
   reasoning,
   onQuote,
+  onDeleteRequest,
   onPat,
   onAvatarClick,
   highlight,
@@ -171,6 +175,42 @@ export function MessageBubble({
     }
   }
 
+  // 2.1.3：长按气泡约 0.5s 弹「引用 / 删除」液态菜单（拖动 8px 以上视为滚动取消）。
+  // 与右键「直接引用」并存：右键快、长按出完整菜单。
+  const pressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pressOriginRef = useRef<{ x: number; y: number } | null>(null)
+  const [actionMenuPos, setActionMenuPos] = useState<{ x: number; y: number } | null>(null)
+
+  useEffect(() => () => {
+    if (pressTimerRef.current) clearTimeout(pressTimerRef.current)
+  }, [])
+
+  const handleBubblePointerDown = (e: React.PointerEvent): void => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    pressOriginRef.current = { x: e.clientX, y: e.clientY }
+    if (pressTimerRef.current) clearTimeout(pressTimerRef.current)
+    const { clientX, clientY } = e
+    pressTimerRef.current = setTimeout(() => {
+      pressTimerRef.current = null
+      setActionMenuPos({ x: clientX, y: clientY })
+    }, 480)
+  }
+
+  const handleBubblePointerMove = (e: React.PointerEvent): void => {
+    const origin = pressOriginRef.current
+    if (!origin || !pressTimerRef.current) return
+    if (Math.abs(e.clientX - origin.x) > 8 || Math.abs(e.clientY - origin.y) > 8) {
+      clearTimeout(pressTimerRef.current)
+      pressTimerRef.current = null
+    }
+  }
+
+  const cancelBubblePress = (): void => {
+    if (pressTimerRef.current) clearTimeout(pressTimerRef.current)
+    pressTimerRef.current = null
+    pressOriginRef.current = null
+  }
+
   const handleToggleSpeak = (): void => {
     if (speaking) {
       stopSpeak()
@@ -245,6 +285,11 @@ export function MessageBubble({
         ) : (
           <div
             className={`message-bubble ${isUser ? 'message-bubble--self' : 'message-bubble--other'} ${status === 'error' ? 'message-bubble--error' : ''}`}
+            onPointerDown={handleBubblePointerDown}
+            onPointerMove={handleBubblePointerMove}
+            onPointerUp={cancelBubblePress}
+            onPointerCancel={cancelBubblePress}
+            onPointerLeave={cancelBubblePress}
             onContextMenu={(e) => {
               // 审计修复：原先无条件 preventDefault 把右键菜单吃掉，用户连「复制」都用不了。
               // 已经选中文字时放开系统菜单；空白处右键才当作「引用这条消息」。
@@ -298,6 +343,16 @@ export function MessageBubble({
           )}
         </div>
       </div>
+
+      {actionMenuPos && (
+        <MessageActionMenu
+          x={actionMenuPos.x}
+          y={actionMenuPos.y}
+          onQuote={() => onQuote?.(id)}
+          onDelete={() => onDeleteRequest?.(id)}
+          onClose={() => setActionMenuPos(null)}
+        />
+      )}
     </div>
   )
 }

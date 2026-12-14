@@ -34,8 +34,9 @@ fn default_temperature() -> f64 {
     0.7
 }
 
-fn default_max_tokens() -> u64 {
-    1024
+pub(crate) fn default_max_tokens() -> u64 {
+    // 2.1.3：1024 会被思考模型的 reasoning 吃光，长文回复直接截断成空
+    4096
 }
 
 #[derive(Debug, Clone, Deserialize)]
