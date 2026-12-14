@@ -106,6 +106,11 @@ export function ContactDetail(): React.JSX.Element | null {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
+  // 「更新可用模型」：从 /models 拉到的候选（角色编辑页原先缺这个入口）
+  const [availableModels, setAvailableModels] = useState<string[]>([])
+  const [modelsBusy, setModelsBusy] = useState(false)
+  const [modelsMessage, setModelsMessage] = useState('')
+  const [modelsError, setModelsError] = useState('')
   // 1.1.0 人格补丁：只对这个角色生效，按数组顺序传给 prompt 组装
   const plugins = usePluginStore((s) => s.plugins)
   const createLocalPack = usePluginStore((s) => s.createLocalPack)
@@ -378,6 +383,9 @@ export function ContactDetail(): React.JSX.Element | null {
       ttsRate: typeof data.ttsRate === 'number' ? data.ttsRate : null
     })
     setSaveError('')
+    setAvailableModels([])
+    setModelsMessage('')
+    setModelsError('')
     setEditing(true)
   }
 
@@ -489,12 +497,52 @@ export function ContactDetail(): React.JSX.Element | null {
 
   const handleProviderChange = (nextProvider: string): void => {
     const nextModels = PROVIDERS[nextProvider]?.models || []
+    setAvailableModels([])
+    setModelsMessage('')
+    setModelsError('')
     setDraft((prev) => ({
       ...prev,
       provider: nextProvider,
       // 换商家后旧模型名基本无效，没有就落到该商家的默认模型
       model: nextModels.includes(prev.model) ? prev.model : (nextModels[0] || '')
     }))
+  }
+
+  // 从服务商 /models 接口拉当前可用模型（与新建角色的「更新可用模型」一致）
+  const handleRefreshModels = async (): Promise<void> => {
+    if (modelsBusy) return
+    const custom = isCustomProvider(draft.provider)
+    const baseUrl = (custom ? draft.baseUrl : (PROVIDERS[draft.provider]?.baseUrl || '')).trim()
+    if (!baseUrl) {
+      setModelsError(custom ? '请先填写中转站地址' : '该服务商没有可用的模型接口地址')
+      setModelsMessage('')
+      return
+    }
+    setModelsBusy(true)
+    setModelsError('')
+    setModelsMessage('')
+    try {
+      const result = (await window.electronAPI?.invoke('provider:models', {
+        baseUrl,
+        apiKey: draft.apiKey.trim() || undefined
+      })) as { models?: unknown } | null
+      const models = Array.isArray(result?.models)
+        ? result.models.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        : []
+      if (models.length === 0) {
+        setModelsError('接口没有返回模型，确认地址是 OpenAI 兼容的 /v1')
+        return
+      }
+      setAvailableModels(models)
+      if (!models.includes(draft.model.trim())) {
+        setField({ model: models[0] })
+      }
+      setModelsMessage(`已获取 ${models.length} 个模型`)
+    } catch (error) {
+      setModelsError(`获取失败：${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      setModelsBusy(false)
+    }
   }
 
   return (
@@ -598,12 +646,24 @@ export function ContactDetail(): React.JSX.Element | null {
                 </label>
               )}
 
-              <label className="contact-detail__field">
-                <span className="contact-detail__field-label">模型</span>
+              <div className="contact-detail__field">
+                <div className="contact-detail__field-label-row">
+                  <span className="contact-detail__field-label">模型</span>
+                  <button
+                    type="button"
+                    className="contact-detail__toggle-btn"
+                    onClick={() => void handleRefreshModels()}
+                    disabled={modelsBusy}
+                    title="从服务商的 /models 接口获取当前可用模型"
+                  >
+                    {modelsBusy ? '获取中…' : '更新可用模型'}
+                  </button>
+                </div>
                 {customProvider ? (
                   <input
                     className="contact-detail__input"
                     type="text"
+                    list={availableModels.length > 0 ? 'contact-detail-model-options' : undefined}
                     value={draft.model}
                     onChange={(e) => setField({ model: e.target.value })}
                     placeholder="中转站支持的模型 ID，如 deepseek-chat"
@@ -614,12 +674,21 @@ export function ContactDetail(): React.JSX.Element | null {
                     value={draft.model}
                     onChange={(e) => setField({ model: e.target.value })}
                   >
-                    {modelChoices.map((m) => (
+                    {(availableModels.length > 0 ? availableModels : modelChoices).map((m) => (
                       <option key={m} value={m}>{m}</option>
                     ))}
                   </select>
                 )}
-              </label>
+                {availableModels.length > 0 && (
+                  <datalist id="contact-detail-model-options">
+                    {availableModels.map((m) => <option key={m} value={m} />)}
+                  </datalist>
+                )}
+                {modelsMessage && <span className="contact-detail__hint">{modelsMessage}</span>}
+                {modelsError && (
+                  <span className="contact-detail__hint contact-detail__hint--error" role="alert">{modelsError}</span>
+                )}
+              </div>
 
               <label className="contact-detail__field">
                 <span className="contact-detail__field-label">API Key</span>

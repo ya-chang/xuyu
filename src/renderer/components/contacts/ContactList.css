@@ -555,6 +555,17 @@ select.contact-detail__input {
   color: var(--text-secondary);
 }
 
+.contact-detail__field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.contact-detail__hint--error {
+  color: var(--unread-badge);
+}
+
 .contact-detail__field .contact-detail__input {
   width: 100%;
 }

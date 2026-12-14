@@ -1,7 +1,7 @@
 // src/renderer/components/chat/MessageBubble.tsx
 // 消息气泡 — 支持文本/碰一碰/红包/引用/语音/表情包/图片等类型
 
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { QuoteMessage } from './QuoteMessage'
 import { PatMessage } from './PatMessage'
 import { RedPacket } from './RedPacket'
@@ -78,7 +78,10 @@ function StickerView({ metadata }: { metadata: Record<string, unknown> }): React
   )
 }
 
-export function MessageBubble({
+// 流式输出时每条分片都会让整列重渲染；memo 后未变动的气泡直接跳过，长对话打字更顺。
+export const MessageBubble = memo(MessageBubbleImpl)
+
+function MessageBubbleImpl({
   id,
   role,
   content,
