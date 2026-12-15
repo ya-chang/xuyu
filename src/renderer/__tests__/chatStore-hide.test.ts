@@ -93,11 +93,14 @@ describe('hideMessages（前端隐藏，落盘不动）', () => {
     expect(useChatStore.getState().messages.map((m: Message) => m.id)).toEqual(['m2'])
   })
 
-  it('隐藏后的消息不进 AI 上下文（getVisibleMessages）', () => {
+  it('getVisibleMessages 只返回未隐藏的（前端显示用；AI 上下文另读库里的全部）', () => {
     const { first, second } = addTwo()
     useChatStore.getState().hideMessages([first])
     const visible = useChatStore.getState().getVisibleMessages('c1')
     expect(visible.map((m: Message) => m.id)).toEqual([second])
+    // 2.2.11：删除只藏前端显示，库里的全部消息（含隐藏）仍在，AI 上下文照常记得
+    const all = useChatStore.getState().messagesByCharacter.c1 || []
+    expect(all.map((m: Message) => m.id)).toEqual([first, second])
   })
 
   it('隐藏是幂等的，重复隐藏不报错、清单不重复', () => {

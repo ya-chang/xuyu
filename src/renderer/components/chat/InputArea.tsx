@@ -3,6 +3,7 @@
 
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { useChat, loadCharacterConfigList } from '../../hooks/useChat'
+import { useChatStore } from '../../stores/chatStore'
 import { contextWindowFor, estimateMessagesTokens, estimateTokens, formatTokens, formatTokensExact, readContextOverride, writeContextOverride, CONTEXT_PRESETS } from '../../lib/tokenUsage'
 import {
   loadCompressed,
@@ -49,6 +50,8 @@ export function InputArea({ quoteMessage, onClearQuote, onRestoreQuote, disabled
   const [redPacketOpen, setRedPacketOpen] = useState(false)
   const { messages: chatMessages, sendMessage, sendEmojiMessage, sendRedPacketMessage } = useChat()
   const messages = Array.isArray(chatMessages) ? chatMessages : []
+  // 2.2.11：上下文计数改读库里的全部消息（含隐藏的）——删除只藏前端显示，不该让上下文变空
+  const allMessages = useChatStore((s) => (characterId ? s.messagesByCharacter[characterId] : s.messages)) ?? messages
 
   // 读当前角色的模型，用来把上下文用量换算成百分比（走 useChat 的 5 秒缓存）
   useEffect(() => {
@@ -124,8 +127,8 @@ export function InputArea({ quoteMessage, onClearQuote, onRestoreQuote, disabled
   // 2026-12-12：口径改为「压缩后的有效占用」——未压缩时=全量（旧口径不变），
   // 压缩后=摘要 + 未归档的活消息。胶囊显示的就是这个未压缩/已压缩后的占用长度。
   const historyTokens = useMemo(
-    () => effectiveContextTokens(messages, compressed),
-    [messages, compressed]
+    () => effectiveContextTokens(allMessages, compressed),
+    [allMessages, compressed]
   )
   const contextTokens = historyTokens + estimateTokens(inputValue)
   const autoLimit = contextWindowFor(modelInfo?.provider ?? '', modelInfo?.model ?? '')
@@ -309,7 +312,7 @@ export function InputArea({ quoteMessage, onClearQuote, onRestoreQuote, disabled
                 <span style={{ width: `${contextPercent}%` }} />
               </span>
               <span className="input-area__context-text">
-                上下文 ≈{formatTokensExact(contextTokens)} / {formatTokensExact(contextLimit)} · {contextPercent}%
+                上下文 ≈{formatTokensExact(contextTokens)} / {formatTokens(contextLimit)} · {contextPercent}%
               </span>
               {ctxOverride ? <span className="input-area__context-tag">手动</span> : null}
               {compressed ? <span className="input-area__context-tag">已压缩</span> : null}

@@ -89,15 +89,12 @@ export function writeContextOverride(provider: string, model: string, value: num
   }
 }
 
+/** 把 token 数缩写成「KM 这种」的单位（128k / 1M），不带小数点（2.2.11：用户要求去掉小数）。 */
 export function formatTokens(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return '0'
   if (value < 1000) return String(Math.round(value))
-  if (value < 1_000_000) {
-    const k = value / 1000
-    return `${k >= 100 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}k`
-  }
-  const m = value / 1_000_000
-  return `${m.toFixed(1).replace(/\.0$/, '')}M`
+  if (value < 1_000_000) return `${Math.round(value / 1000)}k`
+  return `${Math.round(value / 1_000_000)}M`
 }
 
 /**

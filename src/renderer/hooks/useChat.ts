@@ -548,9 +548,10 @@ export const useChat = (): {
       : undefined
 
     // 先取 history，再 addMessage，避免 history 包含当前用户消息。
-    // 2.1.3：只取未隐藏的消息——被「删除」的不进 AI 上下文
+    // 2.2.11：删除=只藏前端显示（库里数据还在），上下文改读库里的全部消息（含隐藏），
+    // 这样删消息/清空显示不会让 AI 上下文变空、AI 也照常记得。
     const history = buildHistory(
-      useChatStore.getState().getVisibleMessages(charId),
+      useChatStore.getState().messagesByCharacter[charId] || [],
       summaryAsHistoryEntry(loadCompressed(charId))
     )
 

@@ -35,12 +35,13 @@ describe('tokenUsage', () => {
   it('token 数量格式化', () => {
     expect(formatTokens(0)).toBe('0')
     expect(formatTokens(856)).toBe('856')
-    expect(formatTokens(1234)).toBe('1.2k')
+    // 2.2.11：KM 单位不带小数点（1.2k → 1k）
+    expect(formatTokens(1234)).toBe('1k')
     expect(formatTokens(128_000)).toBe('128k')
     expect(formatTokens(1_000_000)).toBe('1M')
   })
 
-  it('上下文用量用精确整数，避免「114 / 128k」单位不一致', () => {
+  it('上下文计数用精确整数（前面的计数数字），窗口用 KM（总共的）', () => {
     expect(formatTokensExact(0)).toBe('0')
     expect(formatTokensExact(114)).toBe('114')
     expect(formatTokensExact(128_000)).toBe('128,000')
