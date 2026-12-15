@@ -12,6 +12,7 @@ import { assemblePersona } from '../lib/promptAssembly'
 import { estimateMessagesTokens, estimateTokens, type TokenUsage } from '../lib/tokenUsage'
 import { extractMoneyActions } from '../lib/money'
 import { playNotifySound } from '../lib/notify'
+import { kvGet } from '../ipc/storage'
 import { loadCompressed, summaryAsHistoryEntry } from '../lib/contextCompress'
 import { resolveEmojiMarkers } from '../lib/inlineEmoji'
 import { splitReplySegments, SPLIT_MARKER } from '../lib/messageSplit'
@@ -27,15 +28,31 @@ const processedChunkIds = new Set<string>()
 const soundPlayedIds = new Set<string>()
 const notifiedIds = new Set<string>()
 
-// 2.2.0：消息通知——右下角胶囊弹窗 + 托盘闪烁。2.2.7 起新消息到达即提醒（不再只限窗口失焦），
-// 否则用户在应用内对话时收不到弹窗、只有「测试通知」能弹。
+// 2.2.0：消息通知——右下角胶囊弹窗 + 托盘闪烁。2.2.7 起新消息到达即提醒；
+// 2.2.9：头像与聊天内同步（优先自定义头像），内容即新消息正文。
 function fireMessageNotification(content: string): void {
   try {
-    const name = useChatSessionStore.getState().currentSession?.name || '絮语'
-    void window.electronAPI?.invoke('show-notification', {
-      characterName: name,
-      content: (content || '').replace(/\s+/g, ' ').trim().slice(0, 48)
-    })
+    const session = useChatSessionStore.getState().currentSession
+    const name = session?.name || '絮语'
+    const charId = session?.id
+    const trimmed = (content || '').replace(/\s+/g, ' ').trim().slice(0, 48)
+    // 头像同步：优先自定义头像(data URL)，否则会话头像(emoji 或图片地址)
+    void (async () => {
+      let avatar = session?.avatar || ''
+      if (charId) {
+        try {
+          const custom = await kvGet<string>(`char-avatar-${charId}`)
+          if (custom && custom.startsWith('data:image')) avatar = custom
+        } catch {
+          // 取不到就用会话头像兜底
+        }
+      }
+      void window.electronAPI?.invoke('show-notification', {
+        characterName: name,
+        content: trimmed,
+        iconDataUrl: avatar
+      })
+    })()
   } catch {
     // 通知失败不影响聊天
   }

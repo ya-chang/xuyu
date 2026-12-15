@@ -84,7 +84,7 @@ pub fn ensure_notification_window(app: &AppHandle) -> Result<tauri::WebviewWindo
     }
     let win = WebviewWindowBuilder::new(app, NOTIFY_WIN, WebviewUrl::App("notification.html".into()))
         .title("絮语通知")
-        .inner_size(420.0, 92.0)
+        .inner_size(340.0, 84.0)
         .decorations(false)
         .transparent(true)
         .shadow(false)
@@ -109,9 +109,9 @@ fn position_bottom_right(app: &AppHandle, win: &tauri::WebviewWindow) {
         let screen = monitor.size();
         let scale = monitor.scale_factor();
         let margin = 18.0 * scale;
-        let x = (screen.width as f64 - 420.0 * scale - margin) as i32;
+        let x = (screen.width as f64 - 340.0 * scale - margin) as i32;
         // 往上抬一点，别贴太靠屏幕底边
-        let y = (screen.height as f64 - 92.0 * scale - margin - 28.0 * scale) as i32;
+        let y = (screen.height as f64 - 84.0 * scale - margin - 28.0 * scale) as i32;
         let _ = win.set_position(PhysicalPosition::new(x, y));
     }
 }

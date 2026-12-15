@@ -1,6 +1,6 @@
 [package]
 name = "moli-min-tauri"
-version = "2.2.8"
+version = "2.2.9"
 description = "Xuyu (絮语) - local-first AI companion desktop app, Tauri 2 shell with Rust engine"
 authors = ["Xuyu"]
 license = "MIT"
