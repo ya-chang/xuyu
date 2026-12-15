@@ -1,11 +1,11 @@
 # 絮语 Xuyu
 
-> **絮语 Xuyu —— 本地优先的开源 AI 陪伴桌面应用。** 一款轻量的开源 AI 桌面软件 / Windows AI 聊天客户端：聊天记录与角色数据 100% 本地化、不上传云端，内置插件市场（主题美化包 / 提示词能力包），支持 AI 角色扮演对话，基于 Tauri 2 构建，安装包仅 11 MB 级。
+> **絮语 Xuyu —— 本地优先的开源 AI 陪伴桌面应用。** 一款轻量的开源 AI 桌面软件 / Windows AI 聊天客户端：聊天记录与角色数据 100% 本地化、不上传云端，内置插件市场（主题美化包 / 提示词能力包），支持 AI 角色扮演对话，基于 Tauri 2 构建，安装包约 9 MB。
 
 [![Release](https://img.shields.io/github/v/release/ya-chang/xuyu?color=5B6CE8&label=Release)](https://github.com/ya-chang/xuyu/releases)
 [![Downloads](https://img.shields.io/github/downloads/ya-chang/xuyu/total?color=5B6CE8&label=Downloads)](https://github.com/ya-chang/xuyu/releases)
 [![License](https://img.shields.io/badge/license-MIT-5B6CE8)](./LICENSE)
-[![Tests](https://img.shields.io/badge/tests-203%20vitest%20%C2%B7%20153%20cargo-22C55E)](./TEST_REPORT.md)
+[![Tests](https://img.shields.io/badge/tests-309%20vitest%20%C2%B7%2051%20files-22C55E)](./TEST_REPORT.md)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-8B5CF6)](https://xuyu.lxi.be/)
 [![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB)](https://tauri.app/)
 
@@ -36,7 +36,7 @@
 | 支柱 | 说明 | 实测数据 |
 |---|---|---|
 | 🎨 **高度自定义** | 主题美化包（16 色 + 3 尺寸 + 气泡九宫格 + 背景 + 字体 + 动效）、提示词能力包（人格补丁按角色生效）、角色分享包 `.xuyu-share`；装前可「试一试」实时预览 | 一个主题包 = 16 色 + 3 尺寸 + 气泡 + 背景 + 字体 |
-| ⚡ **轻量化** | Tauri 2（Rust + WebView2）原生实现，无 Electron 运行时；启动快、体积小 | 安装包 **8.9 MB**，约 Electron 同类 1/10；冷启动 0.73 s |
+| ⚡ **轻量化** | Tauri 2（Rust + WebView2）原生实现，无 Electron 运行时；启动快、体积小 | 安装包约 **9 MB**；冷启动 0.73 s（实测） |
 | 🔒 **本地数据** | 零账户、零上传：角色、聊天记录、记忆、配置全部落在 `%APPDATA%\app.xuyu.desktop`，卸载重装数据不丢 | 数据目录 **27.7 KB** 起步，全部用户数据 |
 | 🧩 **插件市场** | 开放 registry 清单 + 社区仓库 PR/CI 全自动发布；主题 / 提示词 / 表情包三类插件，应用内市场一键安装、后台静默检查更新 | 官方示例 9 个，含规范、校验 CLI、开发指南三件套 |
 
@@ -94,7 +94,7 @@ cargo test -- --test-threads=1  # 全量测试（契约测试共享临时目录�
 
 ### 测试基线
 
-**203 vitest（36 文件）/ 153 cargo（串行）/ `tsc --noEmit` exit 0**（2.0.0-rc.1）。明细与历史基线以 [`TEST_REPORT.md`](./TEST_REPORT.md) 实测为准。
+**309 vitest（51 文件）/ cargo 串行全绿 / `tsc --noEmit` exit 0**（2.2.10）。明细与历史基线以 [`TEST_REPORT.md`](./TEST_REPORT.md) 实测为准。
 
 ## 架构总览
 
@@ -181,7 +181,7 @@ plugins/    已安装插件（.xuyu-plugin 解包）
 
 | 指标 | 絮语 Xuyu（Tauri 2） | Moli（Electron 33） |
 |---|---|---|
-| 安装包 | **8.9 MB**（2.0.0-rc.1） | 88.8 MB |
+| 安装包 | **9.0 MB**（2.2.10） | 88.8 MB |
 | 冷启动 | **0.73 s**（3 次取代表值） | 1.6 s |
 | 运行内存（全进程树私有） | ≈142 MB（7 进程） | ≈151.5 MB（4 进程） |
 | 数据目录 | 27.7 KB 起步（全本地） | — |
@@ -195,7 +195,7 @@ node scripts/bump-version.js src-tauri/tauri.conf.json package.json patch
 pwsh scripts/build-release.ps1
 ```
 
-产物：`Xuyu-Setup-<版本>.exe`（NSIS，带 updater 签名约 11 MB）+ `.sig`。NSIS 手动等价命令与 `NSIS_PATH` 注意事项（必须指向 `NSIS-3.13/Bin`）见 [`CHANGELOG.md`](./CHANGELOG.md) 与 `scripts/build-release.ps1` 头注释；MSI 需本机可下载 WiX 3.14（或预装后加入 PATH）。
+产物：`Xuyu-Setup-<版本>.exe`（NSIS，带 updater 签名约 9 MB）+ `.sig`。NSIS 手动等价命令与 `NSIS_PATH` 注意事项（必须指向 `NSIS-3.13/Bin`）见 [`CHANGELOG.md`](./CHANGELOG.md) 与 `scripts/build-release.ps1` 头注释；MSI 需本机可下载 WiX 3.14（或预装后加入 PATH）。
 
 > 完整发版链路：`tsc + vitest + cargo 全绿 → build-release.ps1 出包 → build-release-page.ps1 -Publish 发布页 → 敏感扫描 → git 推送两仓库 → GitHub Release 附 exe+sig+latest.json → clean-target.ps1 截断法清 cargo 缓存`。
 
@@ -220,7 +220,7 @@ https://raw.githubusercontent.com/ya-chang/xuyu/main/latest.json
 默认不丢。卸载不勾选「删除应用数据」时 Roaming 数据原样保留，重装自动继承；覆盖安装由 Tauri 内置保护，绝不删数据。详见 [`INSTALL_AND_DATA.md`](./INSTALL_AND_DATA.md)。
 
 **Q：安装包为什么这么小？**
-Tauri 2 用系统 WebView2 替代 Electron 运行时，不随包分发浏览器内核；11 MB 主要是应用本体与内置表情资源。实测对比见 [`docs/EVIDENCE.md`](./docs/EVIDENCE.md)。
+Tauri 2 用系统 WebView2 替代 Electron 运行时，不随包分发浏览器内核；9 MB 主要是应用本体与内置表情资源。实测对比见 [`docs/EVIDENCE.md`](./docs/EVIDENCE.md)。
 
 **Q：支持 macOS / Linux 吗？**
 当前仅 Windows x64；跨平台技术验证笔记见 [`docs/CROSS-PLATFORM.md`](./docs/CROSS-PLATFORM.md)。
