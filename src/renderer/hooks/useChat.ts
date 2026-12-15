@@ -27,10 +27,10 @@ const processedChunkIds = new Set<string>()
 const soundPlayedIds = new Set<string>()
 const notifiedIds = new Set<string>()
 
-// 2.2.0：消息通知——右下角胶囊弹窗 + 托盘闪烁；窗口聚焦时不打扰，仅后台到达才提醒
+// 2.2.0：消息通知——右下角胶囊弹窗 + 托盘闪烁。2.2.7 起新消息到达即提醒（不再只限窗口失焦），
+// 否则用户在应用内对话时收不到弹窗、只有「测试通知」能弹。
 function fireMessageNotification(content: string): void {
   try {
-    if (typeof document !== 'undefined' && document.hasFocus()) return
     const name = useChatSessionStore.getState().currentSession?.name || '絮语'
     void window.electronAPI?.invoke('show-notification', {
       characterName: name,

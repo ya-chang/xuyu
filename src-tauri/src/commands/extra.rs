@@ -109,7 +109,8 @@ fn position_bottom_right(app: &AppHandle, win: &tauri::WebviewWindow) {
         let scale = monitor.scale_factor();
         let margin = 18.0 * scale;
         let x = (screen.width as f64 - 420.0 * scale - margin) as i32;
-        let y = (screen.height as f64 - 92.0 * scale - margin) as i32;
+        // 往上抬一点，别贴太靠屏幕底边
+        let y = (screen.height as f64 - 92.0 * scale - margin - 28.0 * scale) as i32;
         let _ = win.set_position(PhysicalPosition::new(x, y));
     }
 }

@@ -2281,7 +2281,7 @@ dependencies = [
 
 [[package]]
 name = "moli-min-tauri"
-version = "2.2.6"
+version = "2.2.7"
 dependencies = [
  "base64 0.22.1",
  "chrono",
