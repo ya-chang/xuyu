@@ -20,7 +20,15 @@
   border-left: 1px solid var(--border-color);
 }
 
-/* 消息列表区域 */
+/* 消息列表区域（外层 wrap 承载「回到最新」悬浮按钮，不随内容滚动） */
+.chat-window__messages-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .chat-window__messages {
   flex: 1;
   /* flex item 默认 min-height:auto，消息多时会被内容撑开而不是出现滚动条 */
@@ -30,6 +38,32 @@
   padding: 16px 20px;
   overscroll-behavior: contain; /* 滚动到边界不穿透到外层 */
   scrollbar-gutter: stable; /* 滚动条常驻占位，避免出现/消失时内容跳动 */
+}
+
+/* 回到最新：往上翻历史时浮在消息区底部，一键滑到最新消息 */
+.chat-window__scroll-latest {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  box-shadow: 0 8px 24px -8px rgba(60, 72, 120, 0.28);
+  cursor: pointer;
+  z-index: 20;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.chat-window__scroll-latest:hover {
+  transform: translateX(-50%) translateY(-2px);
+  color: var(--text-primary);
 }
 
 /* 空状态 */

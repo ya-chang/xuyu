@@ -16,7 +16,7 @@ import { invalidateCharacterConfigCache } from '../../hooks/useChat'
 import { kvGet, kvSetSync, kvDeleteSync } from '../../ipc/storage'
 import { maybeAiPatBack } from '../../lib/patEgg'
 import { dustDissolve } from '../../lib/dustDissolve'
-import { EmptyChatIcon, WaveIcon } from '../icons/Icons'
+import { EmptyChatIcon, WaveIcon, ChevronDownIcon } from '../icons/Icons'
 import './ChatWindow.css'
 
 interface QuoteTarget {
@@ -319,6 +319,12 @@ export function ChatWindow(): React.JSX.Element {
     setQuoteMessage(quote)
   }, [])
 
+  // 回到最新消息：往上翻完历史后一键滑到底部
+  const handleScrollToLatest = useCallback((): void => {
+    setIsAutoScroll(true)
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [])
+
   // 删除模式相关函数
   const toggleDeleteMode = useCallback((): void => {
     setDeleteMode(prev => !prev)
@@ -450,6 +456,7 @@ export function ChatWindow(): React.JSX.Element {
         </div>
       )}
 
+      <div className="chat-window__messages-wrap">
       <div className="chat-window__messages" ref={containerRef} style={bgStyle}>
         {!currentSession ? (
           <div className="chat-window__empty">
@@ -501,6 +508,18 @@ export function ChatWindow(): React.JSX.Element {
             ))}
             <div ref={messagesEndRef} />
           </>
+        )}
+      </div>
+        {currentSession && messages.length > 0 && !isAutoScroll && (
+          <button
+            type="button"
+            className="chat-window__scroll-latest"
+            onClick={handleScrollToLatest}
+            title="回到最新消息"
+          >
+            <ChevronDownIcon size={15} />
+            回到最新
+          </button>
         )}
       </div>
 

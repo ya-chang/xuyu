@@ -87,6 +87,7 @@ pub fn ensure_notification_window(app: &AppHandle) -> Result<tauri::WebviewWindo
         .inner_size(420.0, 92.0)
         .decorations(false)
         .transparent(true)
+        .shadow(false)
         .always_on_top(true)
         .skip_taskbar(true)
         .focusable(false)
