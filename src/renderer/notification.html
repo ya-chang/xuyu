@@ -68,7 +68,6 @@
   <!-- Tauri：用 @tauri-apps/api/event 通信（非 Electron）。由 Vite 打包为模块入口。 -->
   <script type="module">
     import { listen, emit } from '@tauri-apps/api/event'
-    import { getCurrentWindow } from '@tauri-apps/api/window'
 
     const capsule = document.getElementById('capsule')
     const avatarEl = document.getElementById('avatar')
@@ -99,13 +98,11 @@
       hideTimer = setTimeout(() => hide(true), stay)
     }
 
-    // 直接暴露给 Rust 用 win.eval 调用：比事件总线更可靠（不依赖 listen 就绪时序）。
-    // 先把内容填好、胶囊显示出来，再亮窗口，避免先弹一个空框。
-    function present(data) {
-      try { show(data) } catch (e) { console.error('notification show failed', e) }
-      getCurrentWindow().show().catch(() => {})
-    }
-    window.__showNotification = present
+    // 暴露给 Rust 用 win.eval 直接喂数据（比事件总线可靠，不依赖 listen 就绪时序）。
+    window.__showNotification = show
+
+    // 页面脚本可能比 Rust 的 eval 晚加载完；若之前已写入待显数据，就绪后补显一次，避免空窗。
+    if (window.__pendingNotification) { show(window.__pendingNotification) }
 
     function hide(emitHidden) {
       capsule.classList.remove('show')
@@ -120,7 +117,7 @@
 
     // es2020 目标不支持顶层 await，故把 listen 注册包进 async IIFE
     void (async () => {
-      await listen('notification:show', (event) => present(event.payload))
+      await listen('notification:show', (event) => show(event.payload))
       await listen('notification:hide', () => hide(false))
       // 就绪：监听已注册，可接收事件
       emit('notification:ready', {})

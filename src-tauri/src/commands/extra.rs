@@ -147,14 +147,16 @@ pub async fn show_notification(app: AppHandle, params: Value) -> Result<bool, St
         .and_then(|value| value.as_u64())
         .unwrap_or(5)
         .clamp(2, 15);
-    // 用 win.eval 直接把数据喂给页面的 window.__showNotification：由页面填好内容、胶囊显示后再亮窗口，
-    // 避免「先弹空框、内容后到」或事件总线时序导致的空白弹窗。事件 emit 保留作兜底。
-    // 注意这里不再直接 win.show()——窗口亮起交给页面（内容就绪后才 show），杜绝空框。
+    // 直接把数据喂给页面 window.__showNotification（win.eval 比事件总线可靠，不依赖 listen 就绪时序）。
+    // 同时写一份 __pendingNotification 兜底：即便页面脚本此刻还没加载完，等它跑起来也会补显，杜绝空窗。
     let payload = serde_json::to_string(&params).unwrap_or_else(|_| "{}".to_string());
     let _ = win.eval(&format!(
-        "window.__showNotification && window.__showNotification({});",
-        payload
+        "window.__pendingNotification = {p}; window.__showNotification && window.__showNotification({p});",
+        p = payload
     ));
+    // 给填充一点落地时间再亮窗，避免「先弹空框、内容后到」。
+    tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+    let _ = win.show();
     let _ = app.emit("notification:show", &params);
     flash_tray(&app);
     let seq = NOTIFY_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
