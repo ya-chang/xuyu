@@ -147,8 +147,15 @@ pub async fn show_notification(app: AppHandle, params: Value) -> Result<bool, St
         .and_then(|value| value.as_u64())
         .unwrap_or(5)
         .clamp(2, 15);
+    // 用 win.eval 直接把数据喂给页面的 window.__showNotification：由页面填好内容、胶囊显示后再亮窗口，
+    // 避免「先弹空框、内容后到」或事件总线时序导致的空白弹窗。事件 emit 保留作兜底。
+    // 注意这里不再直接 win.show()——窗口亮起交给页面（内容就绪后才 show），杜绝空框。
+    let payload = serde_json::to_string(&params).unwrap_or_else(|_| "{}".to_string());
+    let _ = win.eval(&format!(
+        "window.__showNotification && window.__showNotification({});",
+        payload
+    ));
     let _ = app.emit("notification:show", &params);
-    let _ = win.show();
     flash_tray(&app);
     let seq = NOTIFY_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
     let hide_app = app.clone();

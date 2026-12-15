@@ -220,6 +220,12 @@ impl ChatEngine {
     fn build_system_prompt(&self, params: &SendParams, persona_prompt: &str, emotion: &str) -> String {
         let mut parts: Vec<String> = vec![params.persona.clone().unwrap_or_else(|| DEFAULT_PERSONA.to_string())];
 
+        // 当前时间：模型自带知识里没有「现在」，问时间/日期/星期几会瞎猜，注入真实本地时间。
+        parts.push(format!(
+            "\n## 当前时间\n现在是 {}（用户本地时间）。回答时间、日期、星期几、几点等问题一律以此为准，不要凭训练记忆猜测。",
+            chrono::Local::now().format("%Y-%m-%d %H:%M:%S %A")
+        ));
+
         if !persona_prompt.is_empty() {
             parts.push(format!("\n=== 人设约束 ===\n{}", persona_prompt));
         }
