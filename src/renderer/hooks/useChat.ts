@@ -29,13 +29,12 @@ const soundPlayedIds = new Set<string>()
 const notifiedIds = new Set<string>()
 
 // 2.2.0：消息通知——右下角胶囊弹窗 + 托盘闪烁。2.2.7 起新消息到达即提醒；
-// 2.2.9：头像与聊天内同步（优先自定义头像），内容即新消息正文。
-function fireMessageNotification(content: string): void {
+// 2.2.9：头像与聊天内同步（优先自定义头像）；2.2.10 内容统一显示「新消息」，不露原文。
+function fireMessageNotification(_content: string): void {
   try {
     const session = useChatSessionStore.getState().currentSession
     const name = session?.name || '絮语'
     const charId = session?.id
-    const trimmed = (content || '').replace(/\s+/g, ' ').trim().slice(0, 48)
     // 头像同步：优先自定义头像(data URL)，否则会话头像(emoji 或图片地址)
     void (async () => {
       let avatar = session?.avatar || ''
@@ -49,7 +48,7 @@ function fireMessageNotification(content: string): void {
       }
       void window.electronAPI?.invoke('show-notification', {
         characterName: name,
-        content: trimmed,
+        content: '新消息',
         iconDataUrl: avatar
       })
     })()
