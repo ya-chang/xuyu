@@ -11,6 +11,40 @@ import { PROVIDERS, isCustomProvider } from '@shared/constants'
 import { ModelPicker } from '../ui/ModelPicker'
 import './ModelConfigFields.css'
 
+/** 各服务商「去哪拿 API Key」的图文指引（0 预算，只给官方入口 + 三步说明）。 */
+const KEY_GUIDES: Record<string, { title: string; url: string; steps: string[] }> = {
+  deepseek: {
+    title: 'DeepSeek',
+    url: 'https://platform.deepseek.com/api_keys',
+    steps: ['注册并登录开放平台', '左侧「API Keys」→ 创建', '复制 sk-… 粘贴到下方']
+  },
+  siliconflow: {
+    title: '硅基流动 SiliconFlow',
+    url: 'https://cloud.siliconflow.cn/account/ak',
+    steps: ['注册登录控制台', '「API 密钥」→ 新建', '复制粘贴到下方（可选免费模型）']
+  },
+  zhipu: {
+    title: '智谱 AI（GLM）',
+    url: 'https://open.bigmodel.cn/usercenter/apikeys',
+    steps: ['注册登录开放平台', '「API Keys」→ 生成', '复制粘贴到下方']
+  },
+  qwen: {
+    title: '通义千问（百炼）',
+    url: 'https://bailian.console.aliyun.com/?apiKey=1',
+    steps: ['阿里云注册登录百炼', '「API-KEY」→ 创建', '复制粘贴到下方']
+  },
+  kimi: {
+    title: 'Kimi（月之暗面）',
+    url: 'https://platform.moonshot.cn/console/api-keys',
+    steps: ['注册登录开放平台', '「API Key 管理」→ 新建', '复制粘贴到下方']
+  },
+  ollama: {
+    title: 'Ollama（本地，无需 Key）',
+    url: 'https://ollama.com/download',
+    steps: ['下载安装 Ollama', '命令行 `ollama pull qwen2.5`', '本机地址留默认即可，无需 Key']
+  }
+}
+
 export interface ModelFieldValue {
   provider: string
   /** 非自定义服务商时是下拉选中的模型 */
@@ -240,6 +274,26 @@ export function ModelConfigFields({
           >
             {probeMessage}
           </span>
+        )}
+        {KEY_GUIDES[value.provider] && (
+          <details className="model-config__guide">
+            <summary>不知道 Key 从哪来？</summary>
+            <div className="model-config__guide-body">
+              <ol>
+                {KEY_GUIDES[value.provider].steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+              <a
+                className="model-config__guide-link"
+                href={KEY_GUIDES[value.provider].url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                打开 {KEY_GUIDES[value.provider].title} 获取 Key →
+              </a>
+            </div>
+          </details>
         )}
       </div>
     </>
