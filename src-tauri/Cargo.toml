@@ -1,6 +1,6 @@
 [package]
 name = "xuyu-tauri"
-version = "2.2.14"
+version = "2.2.15"
 description = "Xuyu (絮语) - local-first AI companion desktop app, Tauri 2 shell with Rust engine"
 authors = ["Xuyu"]
 license = "MIT"

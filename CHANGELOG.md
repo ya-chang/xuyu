@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [2.2.15] - 2026-12-16
+
+正式打包版本：API Key 落盘加密（DPAPI）+ 发布页改真机截图，并包含此前草稿中的地区识别、公告板、双源镜像、API Key 引导、更新节流、两档删除。
+
+### Added
+
+- **API Key 落盘加密（DPAPI）**：角色 `config.yaml` 的 `apiKey` 落盘前用 Windows DPAPI 加密（`dpapi:`+base64），载入内存解密供引擎使用；配置文件被拷走也解不开。旧明文 / `${ENV}` 值向前兼容，加密失败回退明文不阻断保存。回归测试保证磁盘无明文 Key。
+- **发布页真机截图**：hero 主图改真机聊天截图（如实标注「真机截图」），源图版本化入库 `docs/preview-src/`，构建自动拷出并随发布上传。
+
+### Changed
+
+- 版本口径统一 2.2.15（含 `location-aware` 插件 minAppVersion）。
+
 ## [2.2.14] - 2026-12-16
 
 新增地区识别能力 + 插件市场改版。
