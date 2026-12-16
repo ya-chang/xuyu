@@ -8,7 +8,8 @@ edition = "2021"
 
 [lib]
 name = "xuyu_tauri_lib"
-crate-type = ["rlib"]
+# staticlib/cdylib：Android/iOS 需要链接 .so/.a（Tauri 移动端模板要求）；rlib 桌面照旧
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 # v1.2.0 品牌迁移：可执行文件名从 moli-min-tauri.exe 改为 xuyu.exe
 [[bin]]
@@ -39,5 +40,5 @@ tauri-plugin-process = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
 tauri-plugin-updater = "2"
