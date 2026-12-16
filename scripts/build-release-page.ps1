@@ -503,12 +503,13 @@ $template = @'
       <h2>下载絮语 Xuyu</h2>
       <div class="ver-line">当前版本 <b>v__VERSION__</b> · __GENERATED_AT__ 更新 · Windows x64 · __SIZE_MB__ MB</div>
       <div class="dl-actions">
-        <a class="dl-btn" href="__RELEASE_BASE__/__EXE_NAME__">
+        <a class="dl-btn" href="https://xuyu.lxi.be/download/__EXE_NAME__">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/></svg>
-          下载 __EXE_NAME__
+          下载 __EXE_NAME__（国内镜像）
         </a>
+        <a class="dl-btn alt" href="__RELEASE_BASE__/__EXE_NAME__">GitHub 下载</a>
         <a class="dl-btn alt" href="__RELEASE_BASE__/__EXE_NAME__.sig">下载签名 .sig</a>
-        <a class="dl-btn alt" href="__RELEASE_BASE__/__ZIP_NAME__">便携版 __ZIP_NAME__（__PORTABLE_MB__ MB）</a>
+        <a class="dl-btn alt" href="https://xuyu.lxi.be/download/__ZIP_NAME__">便携版 __ZIP_NAME__（__PORTABLE_MB__ MB）</a>
         <a class="dl-btn alt" href="https://github.com/ya-chang/xuyu/blob/main/INSTALL_AND_DATA.md" target="_blank" rel="noopener">安装与数据说明</a>
       </div>
       <div class="ver-line" style="margin-top:14px;font-size:13px">双击 exe 覆盖安装即可，聊天记录与角色数据本地保留；首次安装需已装 WebView2 运行时（Win10/11 通常自带）。便携版解压 xuyu.exe 即可运行，与安装版共用数据目录 <code>%APPDATA%\app.xuyu.desktop</code>。</div>

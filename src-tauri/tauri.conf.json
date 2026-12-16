@@ -66,6 +66,7 @@
       "requireSignedVersion": true,
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNCRTRFQTREMDEwRTREQkMKUldTOFRRNEJUZXJrTzVIQ1FFQ3hNeFJEN1VzQ0NYVXoxMjlQVjhoVzhVNGRGbUo1enJyaHRuWE8K",
       "endpoints": [
+        "https://xuyu.lxi.be/latest.json",
         "https://raw.githubusercontent.com/ya-chang/xuyu/main/latest.json"
       ],
       "windows": {

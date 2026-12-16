@@ -15,7 +15,10 @@
 [CmdletBinding()]
 param(
     [string]$TargetDir = 'D:\moli-cargo-target',
-    [string]$ArchiveDir = 'C:\Users\admin\Desktop\Moli安装包'
+    [string]$ArchiveDir = 'C:\Users\admin\Desktop\Moli安装包',
+    # 安装包下载基址：latest.json 的 url 指向这里。设为 https://xuyu.lxi.be/download
+    # 即走国内镜像（需先把 exe/sig 传到镜像对应目录）；缺省用 GitHub Release 资产。
+    [string]$DownloadBase = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -117,8 +120,13 @@ $archivedZip = Get-Item -LiteralPath $archiveZip
 Write-Output ("便携版：{0}（{1:N1} MB，SHA256 {2}）" -f $archivedZip.FullName, ($archivedZip.Length / 1MB),
     (Get-FileHash -LiteralPath $archivedZip.FullName -Algorithm SHA256).Hash)
 
-# latest.json 的 url 指向 GitHub Release 资产，BaseURL 必须带版本号
-$releaseBaseUrl = "https://github.com/ya-chang/xuyu/releases/download/v$version"
+# latest.json 的 url 指向安装包下载基址（默认 GitHub Release 资产，可切镜像），
+# BaseURL 必须带版本号（GitHub）或是镜像目录（xuyu.lxi.be/download）。
+$releaseBaseUrl = if ($DownloadBase) {
+    $DownloadBase.TrimEnd('/')
+} else {
+    "https://github.com/ya-chang/xuyu/releases/download/v$version"
+}
 & node scripts/make-latest-json.js src-tauri/tauri.conf.json $ArchiveDir $version $releaseBaseUrl
 if ($LASTEXITCODE -ne 0) { Write-Output 'latest.json 刷新失败'; exit $LASTEXITCODE }
 Copy-Item -LiteralPath (Join-Path $ArchiveDir 'latest.json') -Destination (Join-Path $repo 'latest.json') -Force
