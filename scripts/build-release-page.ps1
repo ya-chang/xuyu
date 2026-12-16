@@ -426,7 +426,7 @@ $template = @'
       </div>
     </div>
     <div class="hero-visual">
-      <div class="shot s1"><img src="./previews/starry-night-theme.jpg" alt="絮语 Xuyu 星空主题风格示意图" fetchpriority="high" decoding="async" /></div>
+      <div class="shot s1"><img src="./previews/real-chat.png" alt="絮语 Xuyu 聊天界面真机截图" fetchpriority="high" decoding="async" /></div>
       <div class="shot s2"><img src="./previews/jelly-theme.jpg" alt="絮语 Xuyu 果冻主题风格示意图" fetchpriority="high" decoding="async" /></div>
       <div class="float-chip c1"><span class="ic" style="background:#EFEBFF;color:#6A4FD8">🎨</span>主题一键换，装前可预览</div>
       <div class="float-chip c2"><span class="ic" style="background:#E2F6EA;color:#2E8B57">🔒</span>数据全程本地</div>
@@ -624,6 +624,19 @@ Set-Content -LiteralPath $sitemapPath -Value $sitemap.Trim() -Encoding utf8
 Set-Content -LiteralPath $robotsPath -Value $robots.Trim() -Encoding utf8
 Write-Output "已生成 $sitemapPath / $robotsPath"
 
+# ---- 真机/预览图：docs/preview-src → docs/site/previews（版本化源图，构建时拷出） ----
+$previewSrc = Join-Path $repo 'docs\preview-src'
+$previewOut = Join-Path $outDir 'previews'
+$previewMap = @{}
+if (Test-Path -LiteralPath $previewSrc) {
+    New-Item -ItemType Directory -Force -Path $previewOut | Out-Null
+    Get-ChildItem -LiteralPath $previewSrc -File | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $previewOut $_.Name) -Force
+        $previewMap[(Join-Path $previewOut $_.Name)] = "previews/$($_.Name)"
+    }
+    Write-Output "已拷出 $($previewMap.Count) 张预览图到 $previewOut"
+}
+
 # OG / 社交预览图（docs/site/og.jpg，1280×640，由图片生成后放入）
 $ogPath = Join-Path $outDir 'og.jpg'
 if (-not (Test-Path -LiteralPath $ogPath)) {
@@ -633,11 +646,11 @@ if (-not (Test-Path -LiteralPath $ogPath)) {
 if ($Publish) {
     $publishScript = Join-Path (Split-Path -Parent $repo) 'xuyu-plugins\scripts\publish-lxi.ps1'
     if (-not (Test-Path -LiteralPath $publishScript)) { throw "找不到发布脚本：$publishScript" }
-    & $publishScript -Files @{
+    & $publishScript -Files (@{
         $outPath      = 'index.html'
         $sitemapPath  = 'sitemap.xml'
         $robotsPath   = 'robots.txt'
         $ogPath       = 'og.jpg'
-    }
-    Write-Output '已发布到 LXI：https://xuyu.lxi.be/ （index.html / sitemap.xml / robots.txt / og.jpg）'
+    } + $previewMap)
+    Write-Output '已发布到 LXI：https://xuyu.lxi.be/ （index.html / sitemap.xml / robots.txt / og.jpg / previews）'
 }
