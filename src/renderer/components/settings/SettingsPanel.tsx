@@ -62,6 +62,8 @@ export function SettingsPanel({ onClose }: SettingsPanelProps): React.JSX.Elemen
   // 2.1.2 TTS：全局语音设置（聊天服务商自带优先，云端自填后备，无本机语音）
   const [tts, setTts] = useState<TtsSettings>(DEFAULT_TTS_SETTINGS)
   const [ttsVoices, setTtsVoices] = useState<Array<{ name: string; lang: string }>>([])
+  // 2.2.12：设置面板展示「本地数据位置」
+  const [dataDir, setDataDir] = useState('')
   const currentSession = useChatSessionStore((s) => s.currentSession)
   const chatBgStore = useChatBgStore()
   const showThinking = useUIStore((s) => s.showThinking)
@@ -91,6 +93,20 @@ export function SettingsPanel({ onClose }: SettingsPanelProps): React.JSX.Elemen
   }
 
   useEffect(() => () => flushSettings(), [])
+
+  // 2.2.12：读本地数据根目录，展示在「关于」里
+  useEffect(() => {
+    let cancelled = false
+    window.electronAPI
+      ?.invoke('data_dir')
+      .then((result) => {
+        if (!cancelled && typeof result === 'string') setDataDir(result)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -641,6 +657,23 @@ export function SettingsPanel({ onClose }: SettingsPanelProps): React.JSX.Elemen
               <div className="settings-about__item">
                 <span className="settings-about__label">数据存储</span>
                 <span className="settings-about__value">仅本机，聊天记录不上传云端</span>
+              </div>
+              <div className="settings-about__item">
+                <span className="settings-about__label">本地数据位置</span>
+                <span className="settings-about__value settings-about__path">
+                  {dataDir || '读取中…'}
+                  {dataDir && (
+                    <button
+                      type="button"
+                      className="settings-about__copy"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(dataDir)
+                      }}
+                    >
+                      复制
+                    </button>
+                  )}
+                </span>
               </div>
               <div className="settings-about__item">
                 <span className="settings-about__label">项目地址</span>

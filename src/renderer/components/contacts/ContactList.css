@@ -451,6 +451,46 @@
   word-break: break-word;
 }
 
+/* 2.2.12：人设描述折叠抽屉——超长人设收起为预览，箭头展开；展开也限高滚动，不再无限长 */
+.contact-detail__collapse-toggle {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.contact-detail__collapse-toggle:hover {
+  color: var(--text-primary);
+}
+
+.contact-detail__collapse-arrow {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.contact-detail__collapse-arrow.is-open {
+  transform: rotate(180deg);
+}
+
+.contact-detail__persona--preview {
+  max-height: 7.5rem;
+  overflow: hidden;
+  color: var(--text-secondary);
+}
+
+.contact-detail__persona:not(.contact-detail__persona--preview) {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
 /* 输入框 */
 .contact-detail__input {
   flex: 1;

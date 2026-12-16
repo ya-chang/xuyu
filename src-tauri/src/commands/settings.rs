@@ -62,3 +62,9 @@ pub async fn user_save_profile(params: Value) -> Result<Value, String> {
     })?;
     Ok(saved)
 }
+
+/// 本地数据根目录（app_data_dir），设置面板展示「本地数据位置」用。
+#[tauri::command]
+pub async fn data_dir() -> Result<String, String> {
+    Ok(crate::store::paths::base().to_string_lossy().into_owned())
+}

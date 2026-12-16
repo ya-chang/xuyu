@@ -1,7 +1,7 @@
 // src/renderer/components/contacts/ContactDetail.tsx
 // 联系人详情 — 显示在中间区域，支持修改头像、名字、模型服务与 API Key
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, memo } from 'react'
 import { PROVIDERS, isCustomProvider } from '@shared/constants'
 import { useContactStore } from '../../stores/contactStore'
 import { useChatListStore } from '../../stores/chatListStore'
@@ -14,7 +14,7 @@ import { fileToCompressedDataUrl } from '../../lib/image'
 import { useUIStore } from '../../stores/uiStore'
 import { TtsConfigFields } from '../characters/TtsConfigFields'
 import { ModelPicker } from '../ui/ModelPicker'
-import { MinimizeIcon, MaximizeIcon, CloseIcon, ArrowLeftIcon } from '../icons/Icons'
+import { MinimizeIcon, MaximizeIcon, CloseIcon, ArrowLeftIcon, ChevronDownIcon } from '../icons/Icons'
 import './ContactList.css'
 
 interface CharacterDetailData {
@@ -81,6 +81,54 @@ function readFileAsText(file: File): Promise<string> {
   })
 }
 
+// 2.2.12：人设可能上百万字（导入 1MB .md 人设），受控 textarea 每敲一下都整段重写 DOM 会卡。
+// 抽成非受控子组件：打字只改本地 DOM、React 不碰 .value；外部改值（导入）时手动写入。始终同步到 draft，保存不丢字。
+const PERSONA_COLLAPSE_AT = 300
+const PERSONA_PREVIEW_LEN = 200
+
+const PersonaTextarea = memo(function PersonaTextarea({
+  value,
+  onChange,
+  className,
+  rows,
+  placeholder
+}: {
+  value: string
+  onChange: (v: string) => void
+  className?: string
+  rows?: number
+  placeholder?: string
+}): React.JSX.Element {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const lastEmitted = useRef(value)
+
+  // 外部值变化（导入人设文件等）时手动写入 DOM；相等则跳过，避免打字时被回填打断光标。
+  useEffect(() => {
+    const el = ref.current
+    if (el && value !== lastEmitted.current) {
+      el.value = value
+      lastEmitted.current = value
+    }
+  }, [value])
+
+  return (
+    <textarea
+      ref={ref}
+      className={className}
+      rows={rows}
+      placeholder={placeholder}
+      defaultValue={value}
+      onChange={() => {
+        const v = ref.current?.value ?? ''
+        if (v !== lastEmitted.current) {
+          lastEmitted.current = v
+          onChange(v)
+        }
+      }}
+    />
+  )
+})
+
 export function ContactDetail(): React.JSX.Element | null {
   // Tauri 无边框窗口拖动区内的交互元素需阻止 mousedown 冒泡，否则点击被吞。
   const stopDrag = (e: React.MouseEvent): void => e.stopPropagation()
@@ -98,6 +146,8 @@ export function ContactDetail(): React.JSX.Element | null {
   // 2026-12-12：人设文件（.md/.txt）导入 + 从人设导出人格补丁包
   const personaFileRef = useRef<HTMLInputElement>(null)
   const [personaNotice, setPersonaNotice] = useState('')
+  // 2.2.12：人设描述折叠抽屉（超长人设默认收起，箭头展开/收起）
+  const [personaOpen, setPersonaOpen] = useState(false)
 
   const session = sessions.find((s) => s.id === selectedContactId)
 
@@ -485,6 +535,11 @@ export function ContactDetail(): React.JSX.Element | null {
   const apiKey = String(charData?.apiKey ?? '')
   const persona = String(charData?.persona ?? '')
   const catchphrase = String(charData?.catchphrase ?? '')
+  // 2.2.12：折叠抽屉——超长人设默认收起显示预览，点箭头展开全文（编辑态用草稿，查看态用已存值）
+  const activePersona = editing ? draft.persona : persona
+  const personaLong = activePersona.length > PERSONA_COLLAPSE_AT
+  const personaExpanded = personaOpen || !personaLong
+  const personaPreview = activePersona.slice(0, PERSONA_PREVIEW_LEN) + '…'
   const traits = parseTraits(charData?.traits)
   const customProvider = isCustomProvider(draft.provider)
   const modelOptions = PROVIDERS[draft.provider]?.models || []
@@ -723,15 +778,32 @@ export function ContactDetail(): React.JSX.Element | null {
                 />
               </label>
 
-              <label className="contact-detail__field">
-                <span className="contact-detail__field-label">人设描述</span>
-                <textarea
-                  className="contact-detail__input contact-detail__textarea"
-                  value={draft.persona}
-                  onChange={(e) => setField({ persona: e.target.value })}
-                  rows={8}
-                  placeholder="这段会原样作为角色设定发给模型"
-                />
+              <div className="contact-detail__field">
+                <span className="contact-detail__field-label">
+                  人设描述
+                  {personaLong && (
+                    <button
+                      type="button"
+                      className="contact-detail__collapse-toggle"
+                      onClick={() => setPersonaOpen((o) => !o)}
+                      aria-expanded={personaOpen}
+                    >
+                      {personaOpen ? '收起' : `展开（${activePersona.length} 字）`}
+                      <ChevronDownIcon className={`contact-detail__collapse-arrow${personaOpen ? ' is-open' : ''}`} />
+                    </button>
+                  )}
+                </span>
+                {personaExpanded ? (
+                  <PersonaTextarea
+                    className="contact-detail__input contact-detail__textarea"
+                    value={draft.persona}
+                    onChange={(v) => setField({ persona: v })}
+                    rows={8}
+                    placeholder="这段会原样作为角色设定发给模型"
+                  />
+                ) : (
+                  <div className="contact-detail__persona contact-detail__persona--preview">{personaPreview}</div>
+                )}
                 {/* 2026-12-12：人设文件导入（.md/.txt，整段替换） */}
                 <span className="contact-detail__hint contact-detail__hint--row">
                   <button
@@ -753,7 +825,7 @@ export function ContactDetail(): React.JSX.Element | null {
                     void handleImportPersonaFile(event)
                   }}
                 />
-              </label>
+              </div>
             </div>
 
             <div className="contact-detail__section">
@@ -830,8 +902,25 @@ export function ContactDetail(): React.JSX.Element | null {
 
             {persona && (
               <div className="contact-detail__section">
-                <div className="contact-detail__section-title">人设描述</div>
-                <div className="contact-detail__persona">{persona}</div>
+                <div className="contact-detail__section-title">
+                  人设描述
+                  {personaLong && (
+                    <button
+                      type="button"
+                      className="contact-detail__collapse-toggle"
+                      onClick={() => setPersonaOpen((o) => !o)}
+                      aria-expanded={personaOpen}
+                    >
+                      {personaOpen ? '收起' : `展开（${activePersona.length} 字）`}
+                      <ChevronDownIcon className={`contact-detail__collapse-arrow${personaOpen ? ' is-open' : ''}`} />
+                    </button>
+                  )}
+                </div>
+                <div
+                  className={`contact-detail__persona${personaExpanded ? '' : ' contact-detail__persona--preview'}`}
+                >
+                  {personaExpanded ? persona : personaPreview}
+                </div>
               </div>
             )}
           </>

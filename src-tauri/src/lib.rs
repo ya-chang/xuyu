@@ -94,6 +94,7 @@ pub fn run() {
             commands::character::character_share_import,
             commands::settings::settings_get,
             commands::settings::settings_update,
+            commands::settings::data_dir,
             commands::settings::user_load_profile,
             commands::settings::user_save_profile,
             commands::avatar::avatar_load,

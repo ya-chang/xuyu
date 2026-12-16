@@ -433,6 +433,32 @@
   font-weight: 500;
 }
 
+.settings-about__path {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 64%;
+  text-align: right;
+  word-break: break-all;
+  font-weight: 400;
+}
+
+.settings-about__copy {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.settings-about__copy:hover {
+  color: var(--text-primary);
+}
+
 .settings-about__desc {
   font-size: var(--font-size-xs);
   color: var(--text-secondary);
