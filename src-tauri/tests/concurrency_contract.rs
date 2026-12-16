@@ -2,11 +2,11 @@
 // 全部为新增文件，不修改产品代码。
 
 use chrono::Utc;
-use moli_min_tauri_lib::engine::emotion::Emotion;
-use moli_min_tauri_lib::engine::memory::{Memory, RawMessage};
-use moli_min_tauri_lib::engine::stubs::MemoryStub;
-use moli_min_tauri_lib::store::json_store;
-use moli_min_tauri_lib::store::paths;
+use xuyu_tauri_lib::engine::emotion::Emotion;
+use xuyu_tauri_lib::engine::memory::{Memory, RawMessage};
+use xuyu_tauri_lib::engine::stubs::MemoryStub;
+use xuyu_tauri_lib::store::json_store;
+use xuyu_tauri_lib::store::paths;
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;

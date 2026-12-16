@@ -1,6 +1,7 @@
 # moli-min 1.0 上线前测试报告
 
-> **最新基线（2026-12-12，2.0.0-rc.1）**：cargo test 串行（`--test-threads=1`）**153 passed**（117 lib + 3 audit + 15 commands + 6 concurrency + 12 engine）；vitest **203/203（36 文件）**；`tsc --noEmit` exit 0。覆盖至 2.0 TTS 语音线（tts 服务/命令 16 用例、tts-lib 10 用例、角色 tts 字段与分享包防泄漏 3 用例）、表情 PNG 量化与 tokio 收敛（回归靠全量）。明细见 CHANGELOG `[2.0.0-rc.1]`。
+> **最新基线（2026-12-16，2.2.13）**：cargo test 串行（`--test-threads=1`）**166 passed**（129 lib + 3 audit + 16 commands + 6 concurrency + 12 engine）；vitest **314/314（51 文件）**；`tsc --noEmit` exit 0。覆盖至 2.2.13 删除两档（仅隐藏/彻底删除/恢复，chatStore-hide 11 用例）、删除消息退出 AI 上下文、空响应显式报错（router 去兜底台词）。明细见 CHANGELOG `[2.2.13]`。
+> **历史基线（2026-12-12，2.0.0-rc.1）**：cargo test 串行（`--test-threads=1`）**153 passed**（117 lib + 3 audit + 15 commands + 6 concurrency + 12 engine）；vitest **203/203（36 文件）**；`tsc --noEmit` exit 0。覆盖至 2.0 TTS 语音线（tts 服务/命令 16 用例、tts-lib 10 用例、角色 tts 字段与分享包防泄漏 3 用例）、表情 PNG 量化与 tokio 收敛（回归靠全量）。明细见 CHANGELOG `[2.0.0-rc.1]`。
 
 > **1.7.0 基线（2026-12-11，1.7.0）**：cargo test 串行（`--test-threads=1`）**134 passed**（98 lib + 3 audit + 15 commands + 6 concurrency + 12 engine）；vitest **193/193（35 文件）**；`tsc --noEmit` exit 0。覆盖至 1.7.0 图标包统一（icon-pack-audit 3 用例）、思考过程开关（thinking-toggle + reasoning 渲染开关用例）、头像点开角色详情（avatar-detail 5 用例）。明细见 CHANGELOG `[1.7.0]`。
 

@@ -1,8 +1,8 @@
 {
-  "name": "moli-min",
-  "version": "2.2.12",
-  "description": "Moli minimal port - frontend and conversation system only",
-  "author": "Moli",
+  "name": "xuyu",
+  "version": "2.2.13",
+  "description": "Xuyu (絮语) - local-first AI companion desktop app (Tauri 2)",
+  "author": "Xuyu",
   "license": "MIT",
   "scripts": {
     "dev:vite": "vite --config vite.config.ts",

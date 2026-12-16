@@ -1,5 +1,7 @@
-// 2.1.3：删除 = 只消除前端显示。hideMessages 不写盘（聊天记录文件原样保留），
-// 隐藏消息不进列表、不进 AI 上下文，隐藏清单按角色持久化到 kv。
+// 2.2.13：删除分两档——
+//   hideMessages（仅隐藏）：不写盘、不显示、不进 AI 上下文，记录保留可恢复；
+//   deleteMessages（彻底删除）：从本地聊天记录移除（写盘），不可恢复；
+// 两档都不进 AI 上下文（useChat 发送用 getVisibleMessages）。隐藏清单按角色持久化到 kv。
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore, type Message } from '../stores/chatStore'
@@ -93,14 +95,15 @@ describe('hideMessages（前端隐藏，落盘不动）', () => {
     expect(useChatStore.getState().messages.map((m: Message) => m.id)).toEqual(['m2'])
   })
 
-  it('getVisibleMessages 只返回未隐藏的（前端显示用；AI 上下文另读库里的全部）', () => {
+  it('getVisibleMessages 只返回未隐藏的（界面、AI 上下文、token 计数同口径）', () => {
     const { first, second } = addTwo()
     useChatStore.getState().hideMessages([first])
     const visible = useChatStore.getState().getVisibleMessages('c1')
     expect(visible.map((m: Message) => m.id)).toEqual([second])
-    // 2.2.11：删除只藏前端显示，库里的全部消息（含隐藏）仍在，AI 上下文照常记得
+    // 2.2.13：隐藏只保留在本地记录里（可恢复），但发送请求只用可见消息
     const all = useChatStore.getState().messagesByCharacter.c1 || []
     expect(all.map((m: Message) => m.id)).toEqual([first, second])
+    expect(visible.map((m: Message) => m.id)).not.toContain(first)
   })
 
   it('隐藏是幂等的，重复隐藏不报错、清单不重复', () => {
@@ -116,5 +119,55 @@ describe('hideMessages（前端隐藏，落盘不动）', () => {
     useChatStore.getState().addMessage({ role: 'user', content: '丙', type: 'text', characterId: 'c1' })
     expect(useChatStore.getState().messages.map((m: Message) => m.id)).not.toContain(first)
     expect(useChatStore.getState().messages.map((m: Message) => m.content)).toContain('丙')
+  })
+})
+
+describe('restoreHiddenMessages（恢复已隐藏）', () => {
+  it('不传 ids 恢复该角色全部已隐藏消息', () => {
+    const { first, second } = addTwo()
+    useChatStore.getState().hideMessages([first, second])
+    useChatStore.getState().restoreHiddenMessages()
+    expect(useChatStore.getState().hiddenIdsByCharacter.c1).toEqual([])
+    expect(useChatStore.getState().messages.map((m: Message) => m.id)).toEqual([first, second])
+  })
+
+  it('传 ids 只恢复指定几条', () => {
+    const { first, second } = addTwo()
+    useChatStore.getState().hideMessages([first, second])
+    useChatStore.getState().restoreHiddenMessages([first])
+    expect(useChatStore.getState().hiddenIdsByCharacter.c1).toEqual([second])
+    expect(useChatStore.getState().messages.map((m: Message) => m.id)).toEqual([first])
+    expect(kvStore.get('hiddenMsgIds-c1')).toEqual([second])
+  })
+})
+
+describe('deleteMessages（彻底删除，写盘移除）', () => {
+  it('删除后从 store 移除并触发 chat:history 落盘（磁盘上不再有）', () => {
+    const { first, second } = addTwo()
+    vi.advanceTimersByTime(600)
+
+    useChatStore.getState().deleteMessages([first])
+    vi.advanceTimersByTime(600)
+    const writes = mocks.invoke.mock.calls.filter((c) => c[0] === 'chat:history' && c[1]?.messages)
+    expect(writes.length).toBeGreaterThan(0)
+    const lastWrite = writes[writes.length - 1][1]
+    expect(lastWrite.messages.map((m: Message) => m.id)).toEqual([second])
+  })
+
+  it('彻底删除同时清掉隐藏清单里的对应 id', () => {
+    const { first, second } = addTwo()
+    useChatStore.getState().hideMessages([first])
+    useChatStore.getState().deleteMessages([first])
+    expect(useChatStore.getState().hiddenIdsByCharacter.c1).toEqual([])
+    expect(kvStore.get('hiddenMsgIds-c1')).toEqual([])
+    expect(useChatStore.getState().messages.map((m: Message) => m.id)).toEqual([second])
+  })
+
+  it('删除后进 AI 上下文的 getVisibleMessages 里不再有被删消息', () => {
+    const { first, second } = addTwo()
+    useChatStore.getState().deleteMessages([first])
+    const visible = useChatStore.getState().getVisibleMessages('c1')
+    expect(visible.map((m: Message) => m.id)).toEqual([second])
+    expect(useChatStore.getState().messagesByCharacter.c1.map((m: Message) => m.id)).toEqual([second])
   })
 })

@@ -1,13 +1,13 @@
 [package]
-name = "moli-min-tauri"
-version = "2.2.12"
+name = "xuyu-tauri"
+version = "2.2.13"
 description = "Xuyu (絮语) - local-first AI companion desktop app, Tauri 2 shell with Rust engine"
 authors = ["Xuyu"]
 license = "MIT"
 edition = "2021"
 
 [lib]
-name = "moli_min_tauri_lib"
+name = "xuyu_tauri_lib"
 crate-type = ["rlib"]
 
 # v1.2.0 品牌迁移：可执行文件名从 moli-min-tauri.exe 改为 xuyu.exe

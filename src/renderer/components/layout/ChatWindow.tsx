@@ -12,6 +12,7 @@ import { useChatBgStore } from '../../stores/chatBgStore'
 import { useChatListStore } from '../../stores/chatListStore'
 import { useContactStore } from '../../stores/contactStore'
 import { useUIStore } from '../../stores/uiStore'
+import { confirmAction } from '../../stores/confirmStore'
 import { invalidateCharacterConfigCache } from '../../hooks/useChat'
 import { kvGet, kvSetSync, kvDeleteSync } from '../../ipc/storage'
 import { maybeAiPatBack } from '../../lib/patEgg'
@@ -32,6 +33,10 @@ export function ChatWindow(): React.JSX.Element {
   const messages = useChatStore((s) => s.messages)
   const isLoading = useChatStore((s) => s.isLoading)
   const currentSession = useChatSessionStore((s) => s.currentSession)
+  // 2.2.13：当前会话被「仅隐藏」的消息数——工具栏显示「恢复已隐藏」入口
+  const hiddenCount = useChatStore((s) =>
+    currentSession ? s.hiddenIdsByCharacter[currentSession.id]?.length ?? 0 : 0
+  )
   const chatBgStore = useChatBgStore()
   const [quoteMessage, setQuoteMessage] = useState<QuoteTarget | null>(null)
   const [patSuffix, setPatSuffixState] = useState('小脑袋')
@@ -357,8 +362,8 @@ export function ChatWindow(): React.JSX.Element {
     setSelectedIds(new Set([messageId]))
   }, [])
 
-  // 2.1.3：确认删除 = 灰飞消散（p29 手法1）+ 只隐藏前端显示（落盘聊天记录不动）
-  const handleDeleteSelected = useCallback((): void => {
+  // 2.2.13：两档删除——① 仅隐藏：灰飞消散 + 不进 AI 上下文，记录保留可恢复；② 彻底删除：从本地记录移除
+  const handleHideSelected = useCallback((): void => {
     if (selectedIds.size === 0) return
     const ids = Array.from(selectedIds)
     for (const id of ids) {
@@ -374,10 +379,45 @@ export function ChatWindow(): React.JSX.Element {
     setDeleteMode(false)
   }, [selectedIds])
 
-  // 清空全部：同样只隐藏前端显示（聊天记录文件原样保留）
-  const handleClearAll = useCallback((): void => {
-    const ids = useChatStore.getState().messages.map((m) => m.id)
-    if (ids.length) useChatStore.getState().hideMessages(ids)
+  // 彻底删除：二次确认（不可恢复）后从本地聊天记录文件移除
+  const handleDeleteSelected = useCallback(async (): Promise<void> => {
+    if (selectedIds.size === 0) return
+    const ok = await confirmAction(
+      `彻底删除选中的 ${selectedIds.size} 条消息？将从此设备上的聊天记录中移除，不可恢复。`,
+      { danger: true }
+    )
+    if (!ok) return
+    const ids = Array.from(selectedIds)
+    useChatStore.getState().deleteMessages(ids)
+    setSelectedIds(new Set())
+    setDeleteMode(false)
+  }, [selectedIds])
+
+  // 恢复当前会话已隐藏的消息
+  const handleRestoreHidden = useCallback((): void => {
+    useChatStore.getState().restoreHiddenMessages()
+  }, [])
+
+  // 清空全部：彻底删除当前会话全部聊天记录（含已隐藏的），需二次确认
+  const handleClearAll = useCallback(async (): Promise<void> => {
+    const store = useChatStore.getState()
+    const characterId = store.currentCharacterId || 'default'
+    const all = store.messagesByCharacter[characterId] || store.messages
+    if (all.length === 0) return
+    const ok = await confirmAction(
+      `彻底删除当前会话的全部 ${all.length} 条聊天记录（含已隐藏的消息）？将从此设备上移除，不可恢复。`,
+      { danger: true }
+    )
+    if (!ok) return
+    for (const msg of store.messages) {
+      const row = document.getElementById(`msg-${msg.id}`)
+      const target =
+        row?.querySelector<HTMLElement>('.message-bubble') ||
+        row?.querySelector<HTMLElement>('.message-content') ||
+        row
+      if (target) dustDissolve(target)
+    }
+    store.deleteMessages(all.map((m) => m.id))
     setSelectedIds(new Set())
     setDeleteMode(false)
   }, [])
@@ -433,17 +473,34 @@ export function ChatWindow(): React.JSX.Element {
             <span>全选 ({selectedIds.size}/{messages.length})</span>
           </label>
           <button
-            className="chat-window__delete-btn chat-window__delete-btn--danger"
-            onClick={handleDeleteSelected}
+            className="chat-window__delete-btn"
+            onClick={handleHideSelected}
             disabled={selectedIds.size === 0}
-            title="确认删除：只消除界面上的显示，聊天记录文件保留"
+            title="仅隐藏：不显示、也不再发给 AI；聊天记录仍保留在本地，可随时恢复"
           >
-            确认删除 ({selectedIds.size})
+            仅隐藏 ({selectedIds.size})
           </button>
           <button
-            className="chat-window__delete-btn chat-window__delete-btn--warning"
-            onClick={handleClearAll}
-            title="隐藏全部消息（只消除前端显示）"
+            className="chat-window__delete-btn chat-window__delete-btn--danger"
+            onClick={() => void handleDeleteSelected()}
+            disabled={selectedIds.size === 0}
+            title="彻底删除：从此设备上的聊天记录文件中移除，不可恢复"
+          >
+            彻底删除 ({selectedIds.size})
+          </button>
+          {hiddenCount > 0 && (
+            <button
+              className="chat-window__delete-btn chat-window__delete-btn--warning"
+              onClick={handleRestoreHidden}
+              title="恢复当前会话所有已隐藏的消息"
+            >
+              恢复已隐藏 ({hiddenCount})
+            </button>
+          )}
+          <button
+            className="chat-window__delete-btn chat-window__delete-btn--danger"
+            onClick={() => void handleClearAll()}
+            title="彻底删除当前会话全部聊天记录（含已隐藏），不可恢复"
           >
             清空全部
           </button>

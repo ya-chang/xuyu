@@ -2,16 +2,16 @@
 // 全部为新增文件，不修改 src-tauri/src 下任何产品代码。
 
 use chrono::{Duration as ChronoDuration, Utc};
-use moli_min_tauri_lib::engine::chat_engine::{ChatEngine, SendParams, StreamEvent};
-use moli_min_tauri_lib::engine::emotion::Emotion;
-use moli_min_tauri_lib::engine::memory::{
+use xuyu_tauri_lib::engine::chat_engine::{ChatEngine, SendParams, StreamEvent};
+use xuyu_tauri_lib::engine::emotion::Emotion;
+use xuyu_tauri_lib::engine::memory::{
     current_turn, fit_budget, Entry, Memory, RawMessage, SessionMemory, RAW_MAX, RELEVANT_CHAR_CAP,
 };
-use moli_min_tauri_lib::engine::stubs::{
+use xuyu_tauri_lib::engine::stubs::{
     AwarenessStub, BackupStub, EmojisStub, FilterStub, KnowledgeStub, LearningStub, MemoryStub,
     MusicStub, NotificationStub, PluginsStub, SocialStub, StoreStub, Stubs, TtsStub,
 };
-use moli_min_tauri_lib::store::paths;
+use xuyu_tauri_lib::store::paths;
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{Read, Write};

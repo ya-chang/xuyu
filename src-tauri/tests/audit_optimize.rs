@@ -3,11 +3,11 @@
 // 2. kv 写入 null 等价于删除键（前端 kvDelete 依赖它，原先后端永远留脏键）；
 // 3. 删除角色时清掉它的聊天记录与情感状态（原先只删 config.yaml）。
 
-use moli_min_tauri_lib::commands::character::{
+use xuyu_tauri_lib::commands::character::{
     character_create, character_delete, character_list,
 };
-use moli_min_tauri_lib::commands::settings::{kv_get, kv_set};
-use moli_min_tauri_lib::store::paths;
+use xuyu_tauri_lib::commands::settings::{kv_get, kv_set};
+use xuyu_tauri_lib::store::paths;
 use serde_json::{json, Value};
 use std::fs;
 use std::sync::atomic::{AtomicU64, Ordering};

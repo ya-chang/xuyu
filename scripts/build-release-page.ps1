@@ -426,9 +426,9 @@ $template = @'
       </div>
     </div>
     <div class="hero-visual">
-      <div class="shot s1"><img src="./previews/starry-night-theme.jpg" alt="絮语 Xuyu 插件市场星空主题聊天界面预览" fetchpriority="high" decoding="async" /></div>
-      <div class="shot s2"><img src="./previews/jelly-theme.jpg" alt="絮语 Xuyu 插件市场果冻主题聊天界面预览" fetchpriority="high" decoding="async" /></div>
-      <div class="float-chip c1"><span class="ic" style="background:#EFEBFF;color:#6A4FD8">🎨</span>海量主题一键换</div>
+      <div class="shot s1"><img src="./previews/starry-night-theme.jpg" alt="絮语 Xuyu 星空主题风格示意图" fetchpriority="high" decoding="async" /></div>
+      <div class="shot s2"><img src="./previews/jelly-theme.jpg" alt="絮语 Xuyu 果冻主题风格示意图" fetchpriority="high" decoding="async" /></div>
+      <div class="float-chip c1"><span class="ic" style="background:#EFEBFF;color:#6A4FD8">🎨</span>主题一键换，装前可预览</div>
       <div class="float-chip c2"><span class="ic" style="background:#E2F6EA;color:#2E8B57">🔒</span>数据全程本地</div>
     </div>
   </div>
@@ -444,7 +444,7 @@ $template = @'
   <div class="pillar">
     <div class="ic" style="background:#E2F6EA;color:#2E8B57">⚡</div>
     <h3>轻量化</h3>
-    <span>安装包 __SIZE_MB__ MB 级，Tauri 原生实现，启动快、内存占用小。</span>
+    <span>安装包 __SIZE_MB__ MB 级，Tauri 原生实现，启动快、体积小。</span>
   </div>
   <div class="pillar">
     <div class="ic" style="background:#FDECEF;color:#C2453F">🔒</div>
@@ -453,7 +453,7 @@ $template = @'
   </div>
   <div class="pillar">
     <div class="ic" style="background:#E6F3FE;color:#1E76C2">🧩</div>
-    <h3>插件市场 AI</h3>
+    <h3>插件市场</h3>
     <span>开放的 registry 清单与插件社区仓库，主题 / 表情包持续增长。</span>
   </div>
 </section>
@@ -463,31 +463,31 @@ $template = @'
   <div class="section-head">
     <span class="eyebrow">PLUGINS</span>
     <h2>插件市场 · 预览图集</h2>
-    <p>每个插件都有预览图与详情页，装之前先看效果。</p>
+    <p>每个插件都有预览图与详情页，装之前先看效果。以下为主题风格示意图（插画渲染，非软件截图）。</p>
   </div>
   <div class="gallery">
     <a href="https://xuyu.lxi.be/market.html#/plugin/starry-night-theme">
-      <img src="./previews/starry-night-theme.jpg" alt="絮语 Xuyu 插件市场星空主题美化包预览" loading="lazy" decoding="async" />
+      <img src="./previews/starry-night-theme.jpg" alt="絮语 Xuyu 星空主题风格示意图" loading="lazy" decoding="async" />
       <div class="cap">星空主题 <span>美化</span></div>
     </a>
     <a href="https://xuyu.lxi.be/market.html#/plugin/sunrise-theme">
-      <img src="./previews/sunrise-theme.jpg" alt="絮语 Xuyu 插件市场晨光主题美化包预览" loading="lazy" decoding="async" />
+      <img src="./previews/sunrise-theme.jpg" alt="絮语 Xuyu 晨光主题风格示意图" loading="lazy" decoding="async" />
       <div class="cap">晨光主题 <span>美化</span></div>
     </a>
     <a href="https://xuyu.lxi.be/market.html#/plugin/liquid-glass-theme">
-      <img src="./previews/liquid-glass-theme.jpg" alt="絮语 Xuyu 插件市场液态玻璃主题美化包预览" loading="lazy" decoding="async" />
+      <img src="./previews/liquid-glass-theme.jpg" alt="絮语 Xuyu 液态玻璃主题风格示意图" loading="lazy" decoding="async" />
       <div class="cap">液态玻璃主题 <span>美化</span></div>
     </a>
     <a href="https://xuyu.lxi.be/market.html#/plugin/cyber-neon-theme">
-      <img src="./previews/cyber-neon-theme.jpg" alt="絮语 Xuyu 插件市场赛博霓虹主题美化包预览" loading="lazy" decoding="async" />
+      <img src="./previews/cyber-neon-theme.jpg" alt="絮语 Xuyu 赛博霓虹主题风格示意图" loading="lazy" decoding="async" />
       <div class="cap">赛博霓虹主题 <span>美化</span></div>
     </a>
     <a href="https://xuyu.lxi.be/market.html#/plugin/jelly-theme">
-      <img src="./previews/jelly-theme.jpg" alt="絮语 Xuyu 插件市场果冻主题美化包预览" loading="lazy" decoding="async" />
+      <img src="./previews/jelly-theme.jpg" alt="絮语 Xuyu 果冻主题风格示意图" loading="lazy" decoding="async" />
       <div class="cap">果冻主题 <span>美化</span></div>
     </a>
     <a href="https://xuyu.lxi.be/market.html#/plugin/paper-minimal-theme">
-      <img src="./previews/paper-minimal-theme.jpg" alt="絮语 Xuyu 插件市场极简纸感主题美化包预览" loading="lazy" decoding="async" />
+      <img src="./previews/paper-minimal-theme.jpg" alt="絮语 Xuyu 极简纸感主题风格示意图" loading="lazy" decoding="async" />
       <div class="cap">极简纸感主题 <span>美化</span></div>
     </a>
   </div>

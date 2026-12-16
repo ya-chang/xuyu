@@ -548,10 +548,10 @@ export const useChat = (): {
       : undefined
 
     // 先取 history，再 addMessage，避免 history 包含当前用户消息。
-    // 2.2.11：删除=只藏前端显示（库里数据还在），上下文改读库里的全部消息（含隐藏），
-    // 这样删消息/清空显示不会让 AI 上下文变空、AI 也照常记得。
+    // 2.2.13：两档删除都让消息退出 AI 上下文——「仅隐藏」保留本地记录可恢复但不再发给模型，
+    // 「彻底删除」直接从记录移除；token 估算同步用可见消息，口径与请求一致。
     const history = buildHistory(
-      useChatStore.getState().messagesByCharacter[charId] || [],
+      useChatStore.getState().getVisibleMessages(charId),
       summaryAsHistoryEntry(loadCompressed(charId))
     )
 
@@ -629,6 +629,8 @@ export const useChat = (): {
           errorMsg = `AI 服务暂时不可用（${detail}）`
         } else if (err.includes('fetch failed') || err.includes('network')) {
           errorMsg = '网络连接失败，请检查网络'
+        } else if (err.includes('模型返回为空')) {
+          errorMsg = '模型这次没有返回正文：可能触发了内容审核、额度不足，或该模型不支持当前接口，换个模型或稍后重试'
         } else if (err) {
           errorMsg = `发送失败: ${err.slice(0, 80)}`
         }

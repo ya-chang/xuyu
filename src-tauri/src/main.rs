@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    moli_min_tauri_lib::run()
+    xuyu_tauri_lib::run()
 }

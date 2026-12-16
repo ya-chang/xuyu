@@ -2,20 +2,20 @@
 // 覆盖 character / settings / avatar / extra 四组 command 的正常路径、错误分支与现状特性。
 // 所有落盘动作都被重定向到系统临时目录，项目内 data/ 不写入。
 
-use moli_min_tauri_lib::commands::avatar::{avatar_load, avatar_save};
-use moli_min_tauri_lib::commands::character::{
+use xuyu_tauri_lib::commands::avatar::{avatar_load, avatar_save};
+use xuyu_tauri_lib::commands::character::{
     character_active, character_create, character_delete, character_list, character_switch,
     character_update,
 };
-use moli_min_tauri_lib::commands::chat::chat_history;
-use moli_min_tauri_lib::commands::extra::{
+use xuyu_tauri_lib::commands::chat::chat_history;
+use xuyu_tauri_lib::commands::extra::{
     emoji_get_config, emoji_update_config, notification_clicked, notification_hidden,
     notification_settings_updated,
 };
-use moli_min_tauri_lib::commands::settings::{
+use xuyu_tauri_lib::commands::settings::{
     kv_get, kv_set, settings_get, settings_update, user_load_profile, user_save_profile,
 };
-use moli_min_tauri_lib::store::paths;
+use xuyu_tauri_lib::store::paths;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};

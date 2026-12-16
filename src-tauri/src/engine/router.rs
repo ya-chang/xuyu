@@ -1,6 +1,6 @@
 // ModelRouter.ts → router.rs
 // OpenAI 兼容 SSE 流式解析：reqwest 流式读取 → 按 data: 行切分 → [DONE] 结束。
-// 保留 30 秒请求超时与失败降级（fallback）语义。
+// 2.2.13：去掉「失败/空响应静默换兜底台词」语义——失败就是失败，返回 Err 由前端说人话。
 
 use futures_util::StreamExt;
 use reqwest::Client;
@@ -11,16 +11,6 @@ use tokio::time::Duration;
 
 use crate::engine::sampling::SamplingParams;
 use crate::store::models;
-
-const FALLBACKS: &[&str] = &[
-    "嗯嗯",
-    "哈哈",
-    "好的呀",
-    "这样啊",
-    "嗯...让我想想",
-    "我明白了",
-    "知道了~",
-];
 
 #[derive(Debug, Clone)]
 pub struct ChatRequest {
@@ -251,20 +241,17 @@ pub async fn chat_stream(
         }
     }
 
+    // 2.2.13：模型返回空正文不再静默替换为随机兜底——直接报错让前端提示
+    // 「可能触发内容审核 / 额度不足」，用户能知道发生了什么并重试。
     if full_content.is_empty() {
-        let fallback = fallback_response();
-        let _ = tx.send(ModelDelta::Content(fallback.clone()));
-        return Ok((fallback, usage));
+        return Err("模型返回为空（可能触发内容审核、额度不足，或该模型不支持当前接口）".to_string());
     }
     Ok((full_content, usage))
 }
 
-/// 非流式调用；失败后返回降级回复，与 TS 版 getFallbackResponse 对齐。
+/// 非流式调用：失败/空正文一律返回 Err（不再用随机兜底回复掩盖故障）。
 pub async fn chat(request: &ChatRequest) -> Result<String, String> {
-    let (url, api_key) = match endpoint(request) {
-        Ok(value) => value,
-        Err(_) => return Ok(fallback_response()),
-    };
+    let (url, api_key) = endpoint(request)?;
     let mut builder = client()?
         .post(url)
         .header("Content-Type", "application/json");
@@ -274,49 +261,31 @@ pub async fn chat(request: &ChatRequest) -> Result<String, String> {
     let response = builder
         .json(&request_body(request, false))
         .send()
-        .await;
+        .await
+        .map_err(|error| format!("API 调用失败: {}", error))?;
 
-    match response {
-        Ok(response) if response.status().is_success() => {
-            let body: Value = response
-                .json()
-                .await
-                .map_err(|error| format!("响应解析失败: {}", error))?;
-            let content = body
-                .get("choices")
-                .and_then(Value::as_array)
-                .and_then(|choices| choices.first())
-                .and_then(|choice| choice.get("message"))
-                .and_then(|message| message.get("content"))
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string();
-            if content.is_empty() {
-                Ok(fallback_response())
-            } else {
-                Ok(content)
-            }
-        }
-        Ok(response) => {
-            let status = response.status();
-            let text = response.text().await.unwrap_or_default();
-            eprintln!("[ModelRouter] API 调用最终失败 {} {}", status, text);
-            Ok(fallback_response())
-        }
-        Err(error) => {
-            eprintln!("[ModelRouter] API 调用最终失败 {}", error);
-            Ok(fallback_response())
-        }
+    if !response.status().is_success() {
+        let status = response.status();
+        let text = response.text().await.unwrap_or_default();
+        return Err(format!("API 调用失败: {} {}", status, text));
     }
-}
-
-fn fallback_response() -> String {
-    let index = (std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .subsec_nanos() as usize)
-        % FALLBACKS.len();
-    FALLBACKS[index].to_string()
+    let body: Value = response
+        .json()
+        .await
+        .map_err(|error| format!("响应解析失败: {}", error))?;
+    let content = body
+        .get("choices")
+        .and_then(Value::as_array)
+        .and_then(|choices| choices.first())
+        .and_then(|choice| choice.get("message"))
+        .and_then(|message| message.get("content"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    if content.is_empty() {
+        return Err("模型返回为空（可能触发内容审核、额度不足，或该模型不支持当前接口）".to_string());
+    }
+    Ok(content)
 }
 
 #[cfg(test)]

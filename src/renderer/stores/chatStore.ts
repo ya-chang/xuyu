@@ -46,7 +46,9 @@ export function sanitizeLoadedMessages(list: Message[], characterId: string): Me
     }))
 }
 
-// 2.1.3：删除只隐藏前端显示——落盘的聊天记录原样保留，隐藏清单单独存 kv。
+// 2.2.13：删除分两档，由用户选——
+//   ① 仅隐藏（hideMessages）：不显示、不进 AI 上下文、不进 token 计数；记录仍留在本地文件里，可恢复；
+//   ② 彻底删除（deleteMessages）：从本地聊天记录文件移除（同样不再进 AI 上下文），不可恢复。
 const filterHidden = (list: Message[], hidden: string[]): Message[] => {
   if (!hidden.length) return list
   const hiddenSet = new Set(hidden)
@@ -109,10 +111,13 @@ interface ChatState {
   findMessageCharacter: (id: string) => string | undefined
   updateMessage: (id: string, updates: Partial<Message>, targetCharacterId?: string) => void
   setLoading: (loading: boolean) => void
+  /** 2.2.13：彻底删除——从本地记录移除（不可恢复），同时从隐藏清单清掉 */
   deleteMessages: (ids: string[]) => void
-  /** 2.1.3：删除 = 只隐藏前端显示（落盘记录不动，重启后按隐藏清单继续不显示） */
+  /** 2.2.13：仅隐藏——不显示、不进 AI 上下文；记录保留在本地文件里，可恢复 */
   hideMessages: (ids: string[]) => void
-  /** 未被隐藏的消息（AI 上下文、界面渲染都用它，隐藏消息不参与） */
+  /** 2.2.13：恢复已隐藏的消息（传 ids 只恢复指定几条；不传恢复该角色全部已隐藏） */
+  restoreHiddenMessages: (ids?: string[]) => void
+  /** 未被隐藏的消息（界面渲染、AI 上下文、token 计数都用它，隐藏消息不参与） */
   getVisibleMessages: (characterId: string) => Message[]
   clearMessages: () => void
   clearCharacterMessages: (characterId: string) => void
@@ -235,11 +240,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setLoading: (loading) => set({ isLoading: loading }),
 
+  // 2.2.13：彻底删除——从本地聊天记录移除并重新落盘，同时清掉它们在隐藏清单里的记录。
   deleteMessages: (ids: string[]) => {
+    if (ids.length === 0) return
     const state = get()
     const characterId = state.currentCharacterId || 'default'
     const characterMessages = state.messagesByCharacter[characterId] || []
-    const updatedMessages = characterMessages.filter((m) => !ids.includes(m.id))
+    const isDeleted = new Set(ids)
+    const updatedMessages = characterMessages.filter((m) => !isDeleted.has(m.id))
+    const prevHidden = state.hiddenIdsByCharacter[characterId] || []
+    const nextHidden = prevHidden.filter((id) => !isDeleted.has(id))
+    if (nextHidden.length !== prevHidden.length) {
+      kvSetSync(`hiddenMsgIds-${characterId}`, nextHidden)
+    }
     const newData = {
       ...state.messagesByCharacter,
       [characterId]: updatedMessages
@@ -247,16 +260,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     set({
       messagesByCharacter: newData,
-      messages: updatedMessages
+      hiddenIdsByCharacter: { ...state.hiddenIdsByCharacter, [characterId]: nextHidden },
+      messages: filterHidden(updatedMessages, nextHidden)
     })
 
-    // 延迟保存到文件
+    // 延迟保存到文件（整份更新后的列表覆盖写入，被删消息从此不在磁盘上）
     debouncedSave(characterId, updatedMessages)
   },
 
-  // 2.1.3：删除 = 只消除前端显示。不写盘（聊天记录文件原样保留），
-  // 隐藏清单存 kv，重启后继续不显示；隐藏消息不进 AI 上下文。
+  // 2.2.13：仅隐藏——不写盘（聊天记录文件原样保留），隐藏清单存 kv；
+  // 隐藏消息不显示、不进 AI 上下文、不计入 token，可通过 restoreHiddenMessages 恢复。
   hideMessages: (ids: string[]) => {
+    if (ids.length === 0) return
     const state = get()
     const characterId = state.currentCharacterId || 'default'
     const prevHidden = state.hiddenIdsByCharacter[characterId] || []
@@ -268,6 +283,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ...(characterId === state.currentCharacterId
         ? { messages: filterHidden(characterMessages, nextHidden) }
         : {})
+    })
+
+    kvSetSync(`hiddenMsgIds-${characterId}`, nextHidden)
+  },
+
+  restoreHiddenMessages: (ids) => {
+    const state = get()
+    const characterId = state.currentCharacterId || 'default'
+    const prevHidden = state.hiddenIdsByCharacter[characterId] || []
+    if (prevHidden.length === 0) return
+    const nextHidden = ids ? prevHidden.filter((id) => !ids.includes(id)) : []
+    const characterMessages = state.messagesByCharacter[characterId] || []
+
+    set({
+      hiddenIdsByCharacter: { ...state.hiddenIdsByCharacter, [characterId]: nextHidden },
+      messages: filterHidden(characterMessages, nextHidden)
     })
 
     kvSetSync(`hiddenMsgIds-${characterId}`, nextHidden)
