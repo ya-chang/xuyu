@@ -79,6 +79,7 @@ const ARG_NAMES: Record<string, string[]> = {
   'plugin:fork': ['params'],
   'plugin:export': ['params'],
   'plugin:registry': ['params'],
+  'notice:list': ['params'],
   'bubble:save': ['params'],
   'bubble:clear': [],
   'bubble:info': [],

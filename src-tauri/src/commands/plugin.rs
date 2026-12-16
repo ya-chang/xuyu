@@ -226,6 +226,13 @@ pub async fn plugin_registry(params: Value) -> Result<Value, String> {
     plugin::fetch_registry(&url).await
 }
 
+// P1：免费 token / 活动公告板。拉取同域 notices.json（前端做三级兜底与解析）。
+#[tauri::command]
+pub async fn notice_list(params: Value) -> Result<Value, String> {
+    let url = required(&params, "url")?;
+    plugin::fetch_notices(&url).await
+}
+
 #[tauri::command]
 pub async fn bubble_save(params: Value) -> Result<Value, String> {
     let data_url = required(&params, "dataUrl")?;

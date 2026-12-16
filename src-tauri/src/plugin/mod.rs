@@ -987,6 +987,26 @@ pub async fn fetch_registry(url: &str) -> Result<Value, String> {
     Ok(value)
 }
 
+// P1：拉取活动公告 notices.json（顶层数组或 { notices: [...] } 都接受，前端再解析）。
+pub async fn fetch_notices(url: &str) -> Result<Value, String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("公告地址必须以 http:// 或 https:// 开头".to_string());
+    }
+    let response = http_client()?
+        .get(url)
+        .send()
+        .await
+        .map_err(|error| format!("拉取公告失败：{}", error))?;
+    if !response.status().is_success() {
+        return Err(format!("拉取公告失败：HTTP {}", response.status().as_u16()));
+    }
+    let text = response
+        .text()
+        .await
+        .map_err(|error| format!("读取公告内容失败：{}", error))?;
+    serde_json::from_str(&text).map_err(|error| format!("公告不是合法 JSON：{}", error))
+}
+
 fn mime_from_bytes(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
         return Some("image/png");

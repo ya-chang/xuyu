@@ -77,13 +77,27 @@ export async function checkForUpdates(options: CheckOptions = {}): Promise<Updat
  * 生产包启动后延迟做一次「只检查、不安装」的静默检查，把结果交给调用方决定。
  * 返回清理函数，供 React effect 卸载时清除定时器。
  */
+const LAST_CHECK_KEY = 'xuyu.lastUpdateCheck'
+// P2 更新节流：两次启动检查至少间隔这么久，避免频繁弹「发现新版本」打扰用户。
+// 发版节奏改周更后，12 小时已足够及时；手动「检查更新」不受此限制。
+const CHECK_THROTTLE_MS = 12 * 60 * 60 * 1000
+
 export function scheduleStartupUpdateCheck(
   delayMs: number,
   onResult: (result: UpdateCheckResult | null) => void
 ): () => void {
   if (!import.meta.env.PROD) return () => {}
   const timer = window.setTimeout(() => {
+    const last = Number(localStorage.getItem(LAST_CHECK_KEY) || 0)
+    if (Number.isFinite(last) && Date.now() - last < CHECK_THROTTLE_MS) {
+      onResult(null) // 节流窗口内静默跳过，不弹更新提示
+      return
+    }
+    localStorage.setItem(LAST_CHECK_KEY, String(Date.now()))
     void checkForUpdates({ install: false, silent: true }).then(onResult)
   }, delayMs)
   return () => window.clearTimeout(timer)
 }
+
+/** 仅测试用：读取节流常量与最近检查时间键名。 */
+export const __updaterThrottle = { LAST_CHECK_KEY, CHECK_THROTTLE_MS }

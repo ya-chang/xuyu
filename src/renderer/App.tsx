@@ -6,6 +6,7 @@ import { AppLayout } from './components/layout/AppLayout'
 import { UpdateDialog } from './components/update/UpdateDialog'
 import { ConfirmHost } from './components/ui/ConfirmHost'
 import { CloseDialogHost } from './components/ui/CloseDialogHost'
+import { NoticeBoard } from './components/notification/NoticeBoard'
 import { preloadNotifySound } from './lib/notify'
 import { scheduleStartupUpdateCheck, type UpdateCheckResult } from './services/updater'
 import { useUserStore } from './stores/userStore'
@@ -133,6 +134,7 @@ function App(): React.JSX.Element {
       />
       <ConfirmHost />
       <CloseDialogHost />
+      <NoticeBoard />
     </>
   )
 }

@@ -124,6 +124,7 @@ pub fn run() {
             commands::plugin::plugin_fork,
             commands::plugin::plugin_export,
             commands::plugin::plugin_registry,
+      commands::plugin::notice_list,
             commands::plugin::bubble_save,
             commands::plugin::bubble_clear,
             commands::plugin::bubble_info,
