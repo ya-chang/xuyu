@@ -9,6 +9,7 @@ import { usePluginStore } from '../../stores/pluginStore'
 import { useUIStore, type TypingPace } from '../../stores/uiStore'
 import { APP_VERSION, applyProviderOverrides } from '@shared/constants'
 import { fileToCompressedDataUrl } from '../../lib/image'
+import { setManualLocation, getManualLocation } from '../../lib/location'
 import { DEFAULT_TTS_SETTINGS, normalizeTtsSettings, type TtsSettings } from '../../lib/tts'
 import { CloseIcon, PlusIcon } from '../icons/Icons'
 import './SettingsPanel.css'
@@ -378,6 +379,20 @@ export function SettingsPanel({ onClose }: SettingsPanelProps): React.JSX.Elemen
               <span className="settings-slider-label">大</span>
               <span className="settings-slider-value">{fontSize}px</span>
             </div>
+          </div>
+
+          <div className="settings-section">
+            <h4>我的位置</h4>
+            <input
+              className="settings-tts-input"
+              type="text"
+              defaultValue={getManualLocation()}
+              placeholder="如：杭州 · 中国（想设哪就是哪）"
+              onChange={(event) => setManualLocation(event.target.value)}
+            />
+            <p className="settings-hint">
+              用于回答「我在哪里」（需启用「地区识别」插件）。完全本地、不联网、不上传；留空则 AI 说不知道。
+            </p>
           </div>
 
           <div className="settings-section">

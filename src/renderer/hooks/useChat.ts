@@ -488,8 +488,8 @@ export const useChat = (): {
 
     // 1.1.0 人格补丁：人设 → 该角色启用的包（按 order）→ 基础规则（永远最后）。
     // 没有启用任何包时输出与 1.0.9 完全一致。
-    // 2.2.14：地区识别——{{location}} 注入当前位置（手动城市优先，否则 IP 归属地）。
-    // 只在启用的提示词包里出现 {{location}} 时才解析，避免无谓的网络请求。
+    // 2.2.15：地区识别——{{location}} 注入手动设置的位置（用户想设哪就是哪，纯本地零网络）。
+    // 只在启用的提示词包里出现 {{location}} 时才解析。
     let locationText = ''
     if (resolvePromptPacks(promptPacks).some((pack) => (pack.rules || '').includes('{{location}}'))) {
       locationText = (await resolveUserLocation()).text
