@@ -4,5 +4,6 @@ pub mod ledger_store;
 pub mod moments_store;
 pub mod models;
 pub mod paths;
+pub mod secret;
 pub mod share_pack;
 pub mod sticker_store;
