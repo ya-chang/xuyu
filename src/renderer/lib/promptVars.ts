@@ -6,6 +6,8 @@ export interface PromptVarContext {
   char?: string
   user?: string
   time?: Date | string | number
+  /** 2.2.14：用户当前位置（见 lib/location.ts），供 {{location}} 注入。 */
+  location?: string
 }
 
 /** 统一时间格式 YYYY-MM-DD HH:mm（本地时区）。 */
@@ -16,7 +18,7 @@ export function formatPromptTime(input?: Date | string | number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-const VAR_PATTERN = /\{\{\s*(char|user|time)\s*\}\}/gi
+const VAR_PATTERN = /\{\{\s*(char|user|time|location)\s*\}\}/gi
 
 /**
  * 替换已知变量；值缺失时用空串，避免把 {{char}} 这种占位符直接发给模型。
@@ -27,7 +29,8 @@ export function renderPromptVars(text: string, context: PromptVarContext = {}): 
   const values: Record<string, string> = {
     char: (context.char || '').trim(),
     user: (context.user || '').trim(),
-    time: formatPromptTime(context.time)
+    time: formatPromptTime(context.time),
+    location: (context.location || '').trim()
   }
   return text.replace(VAR_PATTERN, (_match, key: string) => values[key.toLowerCase()] ?? '')
 }

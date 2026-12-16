@@ -9,6 +9,7 @@ import { useUserStore } from '../stores/userStore'
 import { useUIStore } from '../stores/uiStore'
 import { resolvePromptPacks } from '../stores/pluginStore'
 import { assemblePersona } from '../lib/promptAssembly'
+import { resolveUserLocation } from '../lib/location'
 import { estimateMessagesTokens, estimateTokens, type TokenUsage } from '../lib/tokenUsage'
 import { extractMoneyActions } from '../lib/money'
 import { playNotifySound } from '../lib/notify'
@@ -487,10 +488,17 @@ export const useChat = (): {
 
     // 1.1.0 人格补丁：人设 → 该角色启用的包（按 order）→ 基础规则（永远最后）。
     // 没有启用任何包时输出与 1.0.9 完全一致。
+    // 2.2.14：地区识别——{{location}} 注入当前位置（手动城市优先，否则 IP 归属地）。
+    // 只在启用的提示词包里出现 {{location}} 时才解析，避免无谓的网络请求。
+    let locationText = ''
+    if (resolvePromptPacks(promptPacks).some((pack) => (pack.rules || '').includes('{{location}}'))) {
+      locationText = (await resolveUserLocation()).text
+    }
     persona = assemblePersona(persona, resolvePromptPacks(promptPacks), {
       char: personaCharName,
       user: useUserStore.getState().name || '',
-      time: new Date()
+      time: new Date(),
+      location: locationText
     }).text
 
     // 1.5.1：告知 AI 红包/转账标记约定 —— 想发就在回复里写标记，系统转成卡片消息
