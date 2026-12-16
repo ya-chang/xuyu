@@ -10,7 +10,7 @@ import { useUIStore } from '../../stores/uiStore'
 import { AvatarFallback, isPlaceholderAvatar } from '../ui/AvatarIcon'
 import './ContactList.css'
 
-export function ContactList(): React.JSX.Element {
+export function ContactList({ onContactOpen }: { onContactOpen?: () => void } = {}): React.JSX.Element {
   const sessions = useChatListStore((s) => s.sessions)
   const [searchText, setSearchText] = useState('')
   const selectedContactId = useContactStore((s) => s.selectedContactId)
@@ -63,6 +63,8 @@ export function ContactList(): React.JSX.Element {
               // 从通讯录点开的详情，返回时回通讯录（覆盖从聊天页带过来的返回标记）
               useUIStore.getState().setDetailReturnView('contacts')
               setSelectedContactId(session.id)
+              // 移动端外壳监听：详情推入（桌面不传该回调，行为不变）
+              onContactOpen?.()
             }}
           />
         ))}

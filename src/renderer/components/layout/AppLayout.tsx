@@ -2,6 +2,7 @@
 // 三栏布局容器 — 支持视图切换 + 实时未读数
 
 import { SideNav } from './SideNav'
+import { MobileShell } from './MobileShell'
 import { ChatList } from './ChatList'
 import { ChatWindow } from './ChatWindow'
 import { ContactList } from '../contacts/ContactList'
@@ -14,12 +15,23 @@ import { UserPlaceholderIcon } from '../icons/Icons'
 import { useUIStore } from '../../stores/uiStore'
 import { useUnreadStore } from '../../stores/unreadStore'
 import { useContactStore } from '../../stores/contactStore'
+import { useIsMobile } from '../../lib/platform'
 import './AppLayout.css'
 
 export function AppLayout(): React.JSX.Element {
   const currentView = useUIStore((s) => s.currentView)
   const totalUnread = useUnreadStore((s) => s.totalUnread)
   const selectedContactId = useContactStore((s) => s.selectedContactId)
+  const isMobile = useIsMobile()
+
+  // 移动端（Android/iOS/窄窗）：QQ 式底部 Tab + 推入式详情，桌面布局零改动
+  if (isMobile) {
+    return (
+      <div className="app-layout app-layout--mobile">
+        <MobileShell />
+      </div>
+    )
+  }
 
   return (
     <div className="app-layout">

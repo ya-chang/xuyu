@@ -4,63 +4,43 @@ pub mod plugin;
 pub mod store;
 pub mod tts;
 
+// 桌面专属（含 macOS）：托盘菜单。Android/iOS 无系统托盘，不编译。
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri::menu::{Menu, MenuItem};
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
 
+#[cfg_attr(any(target_os = "android", target_os = "ios"), tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
-        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_notification::init());
+    // updater 仅桌面注册：Cargo.toml 已按平台排除 android/ios 的依赖，移动端走自建 APK 更新链路。
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let app = builder
         .setup(|app| {
             // 统一数据根目录：tauri::Manager::app_data_dir()
+            // Android 上即 /data/user/0/<pkg>/files（应用私有目录，免存储权限）。
             let data_dir = app
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::env::current_dir().unwrap_or_default());
             store::paths::init(&data_dir);
 
-            // 2.1.1 真托盘：「最小化到后台」隐藏窗口后，托盘左键唤回主窗口，右键菜单可退出。
-            let menu_show =
-                MenuItem::with_id(app, "show", "打开絮语", true, None::<&str>)?;
-            let menu_quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&menu_show, &menu_quit])?;
-            let mut tray_builder = TrayIconBuilder::with_id("xuyu-tray")
-                .menu(&menu)
-                .show_menu_on_left_click(false)
-                .tooltip("絮语 Xuyu")
-                .on_menu_event(|app, event| match event.id.as_ref() {
-                    "show" => show_main_window(app),
-                    // 走正常关窗路径（CloseRequested 不拦截），触发 beforeunload 落盘后退出
-                    "quit" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.close();
-                        } else {
-                            app.exit(0);
-                        }
-                    }
-                    _ => {}
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        show_main_window(tray.app_handle());
-                    }
-                });
-            if let Some(icon) = app.default_window_icon() {
-                tray_builder = tray_builder.icon(icon.clone());
+            // 2.1.1 真托盘 + 2.2.0 通知弹窗预创建：仅桌面。
+            // 移动端是单 WebView Activity，无托盘、不支持第二 WebviewWindow。
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            {
+                setup_tray(app)?;
+                // 2.2.0：预创建通知弹窗（隐藏），避免首条通知因窗口加载竞态而丢失。
+                let notify_handle = app.handle().clone();
+                let _ = commands::extra::ensure_notification_window(&notify_handle);
             }
-            tray_builder.build(app)?;
-            // 2.2.0：预创建通知弹窗（隐藏），避免首条通知因窗口加载竞态而丢失。
-            let notify_handle = app.handle().clone();
-            let _ = commands::extra::ensure_notification_window(&notify_handle);
             Ok(())
         })
         // 主窗口真关闭（关闭应用程序 / 托盘退出）时，把预建的通知窗一并关掉并退出。
@@ -124,7 +104,7 @@ pub fn run() {
             commands::plugin::plugin_fork,
             commands::plugin::plugin_export,
             commands::plugin::plugin_registry,
-      commands::plugin::notice_list,
+            commands::plugin::notice_list,
             commands::plugin::bubble_save,
             commands::plugin::bubble_clear,
             commands::plugin::bubble_info,
@@ -157,14 +137,56 @@ pub fn run() {
         .expect("絮语 Xuyu 应用启动失败");
     // 退出前主动移除托盘图标：Windows 上直接退出会把图标残留在系统托盘（要等刷新才消失）。
     // remove_tray_by_id 把托盘从资源表取出并返回它，drop 时底层发 Shell_NotifyIcon(NIM_DELETE)，干净摘除。
+    #[allow(unused_variables)]
     app.run(|app_handle, event| {
         if let tauri::RunEvent::Exit = event {
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             let _ = app_handle.remove_tray_by_id("xuyu-tray");
         }
     });
 }
 
+/// 桌面：托盘菜单（左键唤回主窗口 / 菜单退出）。移动平台无系统托盘，整体只在桌面编译。
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn setup_tray(app: &mut tauri::App) -> tauri::Result<()> {
+    let menu_show = MenuItem::with_id(app, "show", "打开絮语", true, None::<&str>)?;
+    let menu_quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&menu_show, &menu_quit])?;
+    let mut tray_builder = TrayIconBuilder::with_id("xuyu-tray")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .tooltip("絮语 Xuyu")
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => show_main_window(app),
+            // 走正常关窗路径（CloseRequested 不拦截），触发 beforeunload 落盘后退出
+            "quit" => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.close();
+                } else {
+                    app.exit(0);
+                }
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray_builder = tray_builder.icon(icon.clone());
+    }
+    tray_builder.build(app)?;
+    Ok(())
+}
+
 /// 托盘唤回：显示并聚焦主窗口（窗口被 hide 时仍在，只是不可见）。
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();

@@ -3,7 +3,7 @@
 
 import { create } from 'zustand'
 
-export type ViewType = 'chat' | 'contacts' | 'characters' | 'moments' | 'music' | 'plugins'
+export type ViewType = 'chat' | 'contacts' | 'characters' | 'moments' | 'music' | 'plugins' | 'mine'
 
 /** AI 回复打字速度三档：standard=拟人节奏，fast=快速逐段，instant=整段直出 */
 export type TypingPace = 'standard' | 'fast' | 'instant'

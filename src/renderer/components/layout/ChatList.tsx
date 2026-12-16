@@ -21,7 +21,7 @@ import {
 import { TtsConfigFields, EMPTY_TTS_FIELD, type TtsFieldValue } from '../characters/TtsConfigFields'
 import './ChatList.css'
 
-export function ChatList(): React.JSX.Element {
+export function ChatList({ onSessionOpen }: { onSessionOpen?: () => void } = {}): React.JSX.Element {
   const [searchText, setSearchText] = useState('')
   const [showCreate, setShowCreate] = useState(false)
   const { currentSession, setCurrentSession } = useChatSessionStore()
@@ -43,6 +43,8 @@ export function ChatList(): React.JSX.Element {
     })
     setCurrentCharacter(session.id)
     markRead(session.id)
+    // 移动端外壳监听：会话选中后推入聊天详情页（桌面不传该回调，行为不变）
+    onSessionOpen?.()
     // 后端 active_character.json 跟着走，否则角色管理页的「当前」标签会停在旧角色
     void window.electronAPI?.invoke('character:switch', { id: session.id }).catch((error) => {
       console.warn('[ChatList] character:switch failed:', error)
@@ -50,7 +52,7 @@ export function ChatList(): React.JSX.Element {
     // 审计修复：这里原先用 updateLastMessage 回填预览，副作用是把会话时间刷成「现在」，
     // 每次点开旧会话，列表时间都跳到当前时刻，时间线全乱。启动时 primeSession 已经
     // 给出真实时间，发送/接收消息也会更新时间，这里不需要再写。
-  }, [setCurrentSession, setCurrentCharacter, markRead])
+  }, [setCurrentSession, setCurrentCharacter, markRead, onSessionOpen])
 
   const handleCharacterCreated = useCallback((char: { id: string; name: string; avatar: string }): void => {
     // 新建角色后立刻让发消息时的配置缓存失效，否则 5 秒内第一条消息读不到人设/模型

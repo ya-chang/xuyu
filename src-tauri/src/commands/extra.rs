@@ -77,6 +77,8 @@ pub async fn notification_hidden(payload: Value) -> Result<bool, String> {
 const NOTIFY_WIN: &str = "notification";
 
 /// 确保通知窗口存在（无边框、透明、置顶、不进任务栏），并钉在桌面右下角。
+/// 仅桌面：Android/iOS 是单 WebView，不支持第二 WebviewWindow。
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn ensure_notification_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
     if let Some(win) = app.get_webview_window(NOTIFY_WIN) {
         position_bottom_right(app, &win);
@@ -100,6 +102,7 @@ pub fn ensure_notification_window(app: &AppHandle) -> Result<tauri::WebviewWindo
 }
 
 // 多屏时把弹窗钉在主窗所在屏幕的右下角（而不是固定主屏），避免跑到另一块屏。
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn position_bottom_right(app: &AppHandle, win: &tauri::WebviewWindow) {
     let monitor = app
         .get_webview_window("main")
@@ -117,9 +120,11 @@ fn position_bottom_right(app: &AppHandle, win: &tauri::WebviewWindow) {
 }
 
 // 同一时刻只闪一组托盘，避免连发消息时多个闪烁线程打架。
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 static TRAY_BLINKING: AtomicBool = AtomicBool::new(false);
 
 /// 托盘图标「一闪一闪」：可见/隐藏快速切换数次。
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn flash_tray(app: &AppHandle) {
     let Some(tray) = app.tray_by_id("xuyu-tray") else { return };
     if TRAY_BLINKING.swap(true, Ordering::SeqCst) {
@@ -140,8 +145,14 @@ fn flash_tray(app: &AppHandle) {
 static NOTIFY_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// 真实消息通知：右下角弹出胶囊 + 托盘闪烁，几秒后自动收起。
+/// 移动端（Android/iOS）降级为系统通知：无独立弹窗、无托盘。
 #[tauri::command]
 pub async fn show_notification(app: AppHandle, params: Value) -> Result<bool, String> {
+    show_notification_inner(app, params).await
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+async fn show_notification_inner(app: AppHandle, params: Value) -> Result<bool, String> {
     let win = ensure_notification_window(&app)?;
     let stay_secs = params
         .get("settings")
@@ -174,5 +185,22 @@ pub async fn show_notification(app: AppHandle, params: Value) -> Result<bool, St
             let _ = win.hide();
         }
     });
+    Ok(true)
+}
+
+/// 移动端消息通知：单 WebView 无右下角胶囊/托盘，走系统通知（与 test_notification 同链路）。
+#[cfg(any(target_os = "android", target_os = "ios"))]
+async fn show_notification_inner(app: AppHandle, params: Value) -> Result<bool, String> {
+    let character_name = params
+        .get("characterName")
+        .and_then(Value::as_str)
+        .unwrap_or("絮语");
+    let content = params.get("content").and_then(Value::as_str).unwrap_or("");
+    app.notification()
+        .builder()
+        .title(format!("{} 的消息", character_name))
+        .body(content)
+        .show()
+        .map_err(|error| format!("通知发送失败: {}", error))?;
     Ok(true)
 }

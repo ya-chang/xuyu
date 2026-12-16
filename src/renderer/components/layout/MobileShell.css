@@ -1,0 +1,277 @@
+/* src/renderer/components/layout/MobileShell.css
+   移动端外壳（QQ 式）样式。所有规则只作用于 .mobile-shell / .app-layout--mobile，
+   桌面布局零改动。规则集中在 768px 以下语义（组件树仅在 isMobile 时挂载本外壳）。 */
+
+.app-layout--mobile {
+  display: block;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.mobile-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg-primary);
+  padding-top: env(safe-area-inset-top);
+}
+
+.mobile-shell__body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+}
+
+/* 各面板在移动端撑满整宽（桌面版是固定宽度的两栏布局） */
+.mobile-shell__body > *,
+.mobile-detail__content > * {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  flex: 1 1 auto !important;
+  border-radius: 0 !important;
+}
+
+/* ---- 详情页（列表 → 详情推入） ---- */
+.mobile-detail {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+
+.mobile-detail__content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+}
+
+.mobile-detail-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding: 0 4px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.mobile-detail-bar__back {
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-detail-bar__title {
+  flex: 1;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-detail-bar__right {
+  width: 44px;
+  flex-shrink: 0;
+}
+
+/* ---- 底部 Tab 栏（QQ 式） ---- */
+.mobile-tabbar {
+  flex-shrink: 0;
+  display: flex;
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.mobile-tabbar__item {
+  flex: 1;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-tabbar__item--active {
+  color: var(--primary-color);
+}
+
+.mobile-tabbar__icon {
+  position: relative;
+  display: flex;
+}
+
+.mobile-tabbar__badge {
+  position: absolute;
+  top: -5px;
+  right: -12px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #E5484D;
+  color: var(--text-white);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.mobile-tabbar__label {
+  font-size: 11px;
+}
+
+/* ---- 「我的」页 ---- */
+.mobile-mine {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--bg-primary);
+}
+
+.mobile-mine__profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 16px 20px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.mobile-mine__avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.mobile-mine__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mobile-mine__name {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.mobile-mine__signature {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.mobile-mine__rows {
+  margin-top: 12px;
+}
+
+.mobile-mine__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  cursor: pointer;
+  font-size: 15px;
+  color: var(--text-primary);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-mine__row:active {
+  background: var(--bg-hover);
+}
+
+.mobile-mine__row-icon {
+  display: flex;
+  color: var(--primary-color);
+}
+
+.mobile-mine__row-label {
+  flex: 1;
+  text-align: left;
+}
+
+.mobile-mine__row-arrow {
+  color: var(--scrollbar-thumb);
+  font-size: 20px;
+}
+
+/* ---- 移动端细节修正 ---- */
+/* 桌面自绘窗口按钮（最小化/最大化/关闭）在移动端全部隐藏 */
+.app-layout--mobile .titlebar__btn,
+.app-layout--mobile .contact-list__win-btn,
+.app-layout--mobile .contact-detail__win-btn,
+.app-layout--mobile .char-selector__win-btn,
+.app-layout--mobile .moments__win-btn {
+  display: none !important;
+}
+
+/* 设置面板在「我的 → 设置」里内联铺满，桌面弹层样式作废 */
+.mobile-detail__content--settings {
+  display: block;
+  overflow-y: auto;
+  background: var(--bg-primary);
+}
+
+.mobile-detail__content--settings .settings-overlay {
+  position: static !important;
+  inset: auto !important;
+  display: block !important;
+  width: 100% !important;
+  height: auto !important;
+  background: none !important;
+  padding: 0 !important;
+  z-index: auto !important;
+}
+
+.mobile-detail__content--settings .settings-panel {
+  position: static !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+/* 返回键已有，隐藏面板自带关闭按钮避免双入口 */
+.mobile-detail__content--settings .settings-close {
+  display: none !important;
+}
+
+/* 输入控件 16px：避免部分 WebView 聚焦时自动缩放页面 */
+.app-layout--mobile input,
+.app-layout--mobile textarea {
+  font-size: 16px;
+}
+
+.app-layout--mobile button {
+  -webkit-tap-highlight-color: transparent;
+}

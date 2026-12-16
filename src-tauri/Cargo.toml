@@ -20,7 +20,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # Tauri 2 中 dialog / shell 是插件而非 tauri crate 的 feature，故以插件形式引入。
-tauri = { version = "2", features = ["protocol-asset", "tray-icon"] }
+# tray-icon 仅桌面需要（Android 无系统托盘），放到下方 [target.'cfg(desktop平台)'.dependencies] 开启。
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-notification = "2"
@@ -28,7 +29,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "time", "io-util", "net", "sync"] }
-reqwest = { version = "0.12", features = ["json", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
 base64 = "0.22"
 futures-util = "0.3"
 regex = "1"
@@ -38,4 +39,5 @@ tauri-plugin-process = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-updater = "2"
