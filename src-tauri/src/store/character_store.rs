@@ -139,7 +139,10 @@ fn now() -> String {
 fn save_config(config: &CharacterConfig) -> Result<(), String> {
     let dir = paths::character_dir(&config.id);
     fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    let yaml = serde_yaml::to_string(config).map_err(|error| error.to_string())?;
+    // apiKey 落盘前 DPAPI 加密：内存是明文（引擎要用），磁盘是 dpapi: 密文（配置被拷走也解不开）。
+    let mut stored = config.clone();
+    stored.api_key = crate::store::secret::protect_opt(&config.api_key);
+    let yaml = serde_yaml::to_string(&stored).map_err(|error| error.to_string())?;
     fs::write(dir.join("config.yaml"), yaml).map_err(|error| error.to_string())
 }
 
@@ -191,7 +194,9 @@ impl CharacterStore {
             match fs::read_to_string(&config_path) {
                 Ok(text) => match serde_yaml::from_str::<CharacterConfig>(&text) {
                     Ok(config) if !config.id.is_empty() && !config.name.is_empty() => {
-                        let config = migrate_inline_avatar(config);
+                        let mut config = migrate_inline_avatar(config);
+                        // 从磁盘读入内存时解密 apiKey（旧明文透传），内存持有明文供引擎使用。
+                        config.api_key = crate::store::secret::unprotect_opt(&config.api_key);
                         inner.characters.insert(config.id.clone(), config);
                     }
                     _ => continue,
@@ -499,6 +504,35 @@ mod tests {
         assert_eq!(config.tts_voice_name, "慧慧");
         assert_eq!(config.tts_rate, Some(3));
         assert_eq!(config.tts_model.as_deref(), Some("tts-1"));
+    }
+
+    /// P2 安全：apiKey 落盘必须 DPAPI 加密（磁盘无明文），读回内存是明文供引擎用。
+    #[test]
+    fn api_key_is_encrypted_on_disk_and_decrypted_in_memory() {
+        let root = temp_root("secret");
+        let _ = fs::create_dir_all(root.join("global"));
+        paths::init(&root);
+
+        let mut config = CharacterConfig::default();
+        config.id = "char_secret_test".to_string();
+        config.name = "密钥测试".to_string();
+        config.api_key = Some("sk-plaintext-secret-123".to_string());
+
+        save_config(&config).unwrap();
+
+        // 磁盘上必须是密文，绝不出现明文 Key
+        let raw =
+            fs::read_to_string(paths::character_dir("char_secret_test").join("config.yaml")).unwrap();
+        assert!(
+            !raw.contains("sk-plaintext-secret-123"),
+            "config.yaml 明文泄漏 API Key"
+        );
+        assert!(raw.contains("dpapi:"), "config.yaml 应存 DPAPI 密文");
+
+        // 从磁盘读回 → 解密 → 明文一致
+        let loaded = serde_yaml::from_str::<CharacterConfig>(&raw).unwrap();
+        let decrypted = crate::store::secret::unprotect_opt(&loaded.api_key).unwrap();
+        assert_eq!(decrypted, "sk-plaintext-secret-123");
     }
 
     /// 2.0 TTS：character:update 的 JSON 合并回环不能丢 tts 字段。

@@ -62,6 +62,9 @@ pub fn load() -> Result<ModelsConfig, String> {
         serde_yaml::from_str(&content).map_err(|error| format!("模型配置解析失败: {}", error))?;
     for provider in config.providers.values_mut() {
         provider.api_key = resolve_env(&provider.api_key);
+        // DPAPI 解密（旧明文 / ${ENV} 解析后的明文都透传），失败回退原值。
+        provider.api_key = crate::store::secret::unprotect(&provider.api_key)
+            .unwrap_or_else(|_| provider.api_key.clone());
     }
     Ok(config)
 }

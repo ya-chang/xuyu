@@ -55,6 +55,10 @@ pub fn protect(plaintext: &str) -> Result<String, String> {
     if plaintext.is_empty() {
         return Ok(String::new());
     }
+    // 防重复加密：已是 dpapi: 密文就原样返回，避免二次 protect。
+    if plaintext.starts_with(PREFIX) {
+        return Ok(plaintext.to_string());
+    }
     let mut input = DataBlob {
         cb_data: plaintext.len() as u32,
         pb_data: plaintext.as_ptr() as *mut u8,
@@ -127,6 +131,20 @@ pub fn protect(plaintext: &str) -> Result<String, String> {
 #[cfg(not(windows))]
 pub fn unprotect(stored: &str) -> Result<String, String> {
     Ok(stored.to_string())
+}
+
+/// 可选字段加密：None 保持 None；加密失败时回退明文（不劣于旧行为，绝不阻断保存）。
+pub fn protect_opt(value: &Option<String>) -> Option<String> {
+    value
+        .as_ref()
+        .map(|key| protect(key).unwrap_or_else(|_| key.clone()))
+}
+
+/// 可选字段解密：None 保持 None；解密失败时回退原值（旧明文透传）。
+pub fn unprotect_opt(value: &Option<String>) -> Option<String> {
+    value
+        .as_ref()
+        .map(|key| unprotect(key).unwrap_or_else(|_| key.clone()))
 }
 
 #[cfg(test)]
