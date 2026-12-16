@@ -1,19 +1,23 @@
 /* src/renderer/components/layout/MobileShell.css
-   移动端外壳（QQ 式）样式。所有规则只作用于 .mobile-shell / .app-layout--mobile，
-   桌面布局零改动。规则集中在 768px 以下语义（组件树仅在 isMobile 时挂载本外壳）。 */
+   移动端外壳（QQ 式导航）× iOS 液态玻璃（Liquid Glass）视觉。
+   - 半透明玻璃层 + backdrop-blur + 高光描边 + 悬浮圆角
+   - 所有规则只作用于 .mobile-shell / .app-layout--mobile，桌面布局零改动
+   - 不支持 backdrop-filter 时回退为更实的底色（见文末 @supports） */
 
 .app-layout--mobile {
   display: block;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  /* 玻璃需要一点「后面的景」：给一层柔和渐变底，让 blur 有内容可糊 */
+  background: linear-gradient(165deg, #EAF0FF 0%, #F4F1FB 42%, #E7F2F7 100%);
 }
 
 .mobile-shell {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg-primary);
+  background: transparent;
   padding-top: env(safe-area-inset-top);
 }
 
@@ -35,6 +39,19 @@
   border-radius: 0 !important;
 }
 
+/* ---- 液态玻璃基础件 ---- */
+
+/* 玻璃层：半透明 + 模糊 + 饱和提亮 + 内嵌高光（液体玻璃的"厚度感"） */
+.mobile-shell .glass {
+  background: rgba(255, 255, 255, 0.58);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 30px rgba(38, 52, 110, 0.10);
+}
+
 /* ---- 详情页（列表 → 详情推入） ---- */
 .mobile-detail {
   display: flex;
@@ -50,14 +67,22 @@
   display: flex;
 }
 
+/* 顶栏：悬浮玻璃条 */
 .mobile-detail-bar {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  height: 48px;
-  padding: 0 4px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
+  height: 52px;
+  margin: 8px 12px 4px;
+  padding: 0 6px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.58);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 30px rgba(38, 52, 110, 0.10);
 }
 
 .mobile-detail-bar__back {
@@ -65,9 +90,9 @@
   height: 44px;
   border: none;
   background: none;
-  font-size: 28px;
+  font-size: 30px;
   line-height: 1;
-  color: var(--text-primary);
+  color: var(--primary-color);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -88,32 +113,52 @@
   flex-shrink: 0;
 }
 
-/* ---- 底部 Tab 栏（QQ 式） ---- */
+/* ---- 底部 Tab 栏：iOS 悬浮玻璃胶囊 ---- */
 .mobile-tabbar {
   flex-shrink: 0;
   display: flex;
-  background: var(--bg-secondary);
-  border-top: 1px solid var(--border-color);
-  padding-bottom: env(safe-area-inset-bottom);
+  gap: 4px;
+  margin: 6px 14px calc(10px + env(safe-area-inset-bottom));
+  padding: 6px;
+  border-radius: 30px;
+  background: rgba(255, 255, 255, 0.58);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 12px 32px rgba(38, 52, 110, 0.14);
 }
 
 .mobile-tabbar__item {
+  position: relative;
   flex: 1;
-  min-height: 56px;
+  min-height: 52px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   border: none;
+  border-radius: 24px;
   background: none;
   cursor: pointer;
   color: var(--text-secondary);
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 
+/* 选中态：图标后面浮起一块液态玻璃"指示胶囊" */
 .mobile-tabbar__item--active {
   color: var(--primary-color);
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 4px 14px rgba(91, 108, 232, 0.18);
+}
+
+.mobile-tabbar__item:active {
+  transform: scale(0.94);
 }
 
 .mobile-tabbar__icon {
@@ -129,40 +174,53 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 8px;
-  background: #E5484D;
+  background: rgba(229, 72, 77, 0.92);
   color: var(--text-white);
   font-size: 10px;
   line-height: 16px;
   text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.55);
 }
 
 .mobile-tabbar__label {
-  font-size: 11px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
 }
 
-/* ---- 「我的」页 ---- */
+/* ---- 「我的」页：iOS inset-grouped 玻璃卡片 ---- */
 .mobile-mine {
   width: 100%;
   height: 100%;
   overflow-y: auto;
-  background: var(--bg-primary);
+  background: transparent;
+  padding: 4px 0 12px;
 }
 
 .mobile-mine__profile {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 24px 16px 20px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
+  gap: 14px;
+  margin: 10px 14px;
+  padding: 20px 18px;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.58);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 30px rgba(38, 52, 110, 0.10);
 }
 
 .mobile-mine__avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
   overflow: hidden;
   flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 6px 16px rgba(38, 52, 110, 0.12);
 }
 
 .mobile-mine__avatar img {
@@ -172,19 +230,29 @@
 }
 
 .mobile-mine__name {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 650;
   color: var(--text-primary);
+  letter-spacing: 0.2px;
 }
 
 .mobile-mine__signature {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 12px;
   color: var(--text-secondary);
 }
 
 .mobile-mine__rows {
-  margin-top: 12px;
+  margin: 14px 14px 0;
+  border-radius: 26px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.58);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 30px rgba(38, 52, 110, 0.10);
 }
 
 .mobile-mine__row {
@@ -192,19 +260,24 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 52px;
-  padding: 0 16px;
+  min-height: 56px;
+  padding: 0 18px;
   border: none;
-  border-bottom: 1px solid var(--border-color);
-  background: var(--bg-primary);
+  border-bottom: 1px solid rgba(120, 132, 180, 0.14);
+  background: none;
   cursor: pointer;
   font-size: 15px;
   color: var(--text-primary);
   -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease;
+}
+
+.mobile-mine__row:last-child {
+  border-bottom: none;
 }
 
 .mobile-mine__row:active {
-  background: var(--bg-hover);
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .mobile-mine__row-icon {
@@ -218,8 +291,8 @@
 }
 
 .mobile-mine__row-arrow {
-  color: var(--scrollbar-thumb);
-  font-size: 20px;
+  color: rgba(107, 116, 136, 0.55);
+  font-size: 22px;
 }
 
 /* ---- 移动端细节修正 ---- */
@@ -236,7 +309,7 @@
 .mobile-detail__content--settings {
   display: block;
   overflow-y: auto;
-  background: var(--bg-primary);
+  background: transparent;
 }
 
 .mobile-detail__content--settings .settings-overlay {
@@ -246,7 +319,7 @@
   width: 100% !important;
   height: auto !important;
   background: none !important;
-  padding: 0 !important;
+  padding: 0 12px !important;
   z-index: auto !important;
 }
 
@@ -256,9 +329,16 @@
   max-width: none !important;
   height: auto !important;
   max-height: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
+  border-radius: 26px !important;
+  background: rgba(255, 255, 255, 0.58) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 30px rgba(38, 52, 110, 0.10) !important;
   transform: none !important;
+  margin: 10px 0 16px !important;
 }
 
 /* 返回键已有，隐藏面板自带关闭按钮避免双入口 */
@@ -274,4 +354,50 @@
 
 .app-layout--mobile button {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* ---- 深色：玻璃自动切到深色液体玻璃 ---- */
+@media (prefers-color-scheme: dark) {
+  .app-layout--mobile {
+    background: linear-gradient(165deg, #101426 0%, #171A2E 45%, #0F1B22 100%);
+  }
+
+  .mobile-detail-bar,
+  .mobile-tabbar,
+  .mobile-mine__profile,
+  .mobile-mine__rows,
+  .mobile-detail__content--settings .settings-panel,
+  .mobile-shell .glass {
+    background: rgba(30, 36, 60, 0.52);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  .mobile-tabbar__item--active {
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 4px 14px rgba(0, 0, 0, 0.3);
+  }
+
+  .mobile-mine__row {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+}
+
+/* ---- 无 backdrop-filter 的 WebView：玻璃退化为实底，保证可读 ---- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mobile-detail-bar,
+  .mobile-tabbar,
+  .mobile-mine__profile,
+  .mobile-mine__rows,
+  .mobile-detail__content--settings .settings-panel {
+    background: rgba(255, 255, 255, 0.92);
+  }
+
+  .mobile-tabbar__item--active {
+    background: rgba(91, 108, 232, 0.12);
+  }
 }
